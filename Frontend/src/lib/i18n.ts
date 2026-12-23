@@ -153,6 +153,7 @@ export const en = {
   "report.describeLead":
     "Speak naturally in Nepali or mixed Nepali-English. Tell us what is wrong and where it is.",
   "report.mic": "Speak your complaint",
+  "report.micRequesting": "Waiting for microphone permission…",
   "report.micRecording": "Recording",
   "report.micSpeakNow": "Speak now…",
   "report.micHint":
@@ -200,6 +201,7 @@ export const en = {
   "report.mapLoading": "Loading map…",
   "report.mapHint": "Tap the map to place or move the pin.",
   "report.addressLabel": "Address or landmark",
+  "report.addressRequired": "Enter the address or landmark.",
   "report.addressPlaceholder": "Near the bus stop, Ward 10",
   "report.municipalityLabel": "Municipality or rural municipality",
   "report.municipalityPlaceholder": "Choose a municipality",
@@ -242,6 +244,8 @@ export const en = {
   "report.undo": "Undo",
   "report.duplicateNote":
     "Your report is never merged automatically. A ward officer reviews similar reports first.",
+  "report.duplicateCheckFailed":
+    "We could not check for similar reports right now. You can still submit.",
   "report.sameIssueNote":
     "Your report will be linked to the existing complaint. You keep your own Research ID.",
   "report.processingPendingNote":
@@ -412,6 +416,7 @@ const ne: Record<TranslationKey, string> = {
   "report.describeLead":
     "नेपाली वा नेपाली-अङ्ग्रेजी मिश्रित भाषामा सहजै बोल्नुहोस्। समस्या के छ र कहाँ छ, बताउनुहोस्।",
   "report.mic": "आफ्नो उजुरी बोल्नुहोस्",
+  "report.micRequesting": "माइक्रोफोन अनुमतिको प्रतीक्षा…",
   "report.micRecording": "रेकर्ड हुँदैछ",
   "report.micSpeakNow": "अब बोल्नुहोस्…",
   "report.micHint":
@@ -457,6 +462,7 @@ const ne: Record<TranslationKey, string> = {
   "report.mapLoading": "नक्सा लोड हुँदै…",
   "report.mapHint": "पिन राख्न वा सार्न नक्सामा थिच्नुहोस्।",
   "report.addressLabel": "ठेगाना वा चिनारी",
+  "report.addressRequired": "ठेगाना वा चिनारी लेख्नुहोस्।",
   "report.addressPlaceholder": "बस स्टप नजिक, वडा १०",
   "report.municipalityLabel": "नगरपालिका वा गाउँपालिका",
   "report.municipalityPlaceholder": "नगरपालिका छान्नुहोस्",
@@ -497,6 +503,8 @@ const ne: Record<TranslationKey, string> = {
   "report.undo": "फिर्ता लिनुहोस्",
   "report.duplicateNote":
     "तपाईंको उजुरी स्वतः गाभिँदैन। वडा अधिकारीले पहिले मिल्दो उजुरी हेर्छन्।",
+  "report.duplicateCheckFailed":
+    "अहिले मिल्दो उजुरी जाँच्न सकिएन। तपाईं उजुरी पेश गर्न सक्नुहुन्छ।",
   "report.sameIssueNote":
     "तपाईंको उजुरी पहिलेको उजुरीसँग जोडिनेछ। तपाईंको आफ्नै रिसर्च आईडी रहन्छ।",
   "report.processingPendingNote":

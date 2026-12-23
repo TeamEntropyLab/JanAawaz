@@ -1286,6 +1286,26 @@ select.input {
   margin-left: auto;
 }
 
+.topbar-lang {
+  display: none;
+}
+
+.account-label {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 560px) {
+  .topbar-lang {
+    display: block;
+  }
+}
+
+@media (max-width: 420px) {
+  .account-label {
+    display: none;
+  }
+}
+
 .account-wrap {
   position: relative;
 }
@@ -2353,6 +2373,16 @@ a.report-row:hover {
   margin-bottom: 10px;
 }
 
+.track-back-label {
+  display: none;
+}
+
+@media (min-width: 560px) {
+  .track-back-label {
+    display: inline;
+  }
+}
+
 .track-form {
   display: flex;
   flex-direction: column;
@@ -2445,6 +2475,13 @@ a.report-row:hover {
   background: var(--paper-deep);
   color: transparent;
   width: 26px;
+  animation: none;
+}
+
+.id-char-chip[data-current="true"] {
+  background: var(--surface);
+  border: 1px solid var(--teal);
+  color: var(--teal);
 }
 
 @keyframes chipIn {

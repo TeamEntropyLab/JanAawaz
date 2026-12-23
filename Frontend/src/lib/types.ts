@@ -74,6 +74,16 @@ export interface PlaceOption {
   address?: string;
 }
 
+export interface LocationValue {
+  address: string;
+  municipality: string;
+  municipalityId: string;
+  ward: string;
+  wardId: string;
+  lat: number | null;
+  lng: number | null;
+}
+
 export interface SubmitPayload {
   transcript: string;
   originalTranscript: string | null;
