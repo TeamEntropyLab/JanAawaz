@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { ArrowRight, WarningCircle } from "@phosphor-icons/react";
 import { sendOtp, ApiError } from "@/lib/api";
 import { useI18n } from "./Providers";
@@ -124,13 +125,13 @@ export function PhoneStep({ onSent }: PhoneStepProps) {
 
       <div className="auth-divider">{t("auth.or")}</div>
 
-      <a className="auth-track-link" href="/track">
+      <Link className="auth-track-link" href="/track">
         <span>
           <strong>{t("auth.trackLinkTitle")}</strong>
           <span>{t("auth.trackLinkSub")}</span>
         </span>
         <ArrowRight size={20} aria-hidden="true" />
-      </a>
+      </Link>
 
       <p className="auth-foot">{t("auth.privacy")}</p>
     </>

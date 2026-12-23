@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
 import { ApiError, trackComplaint } from "@/lib/api";
@@ -287,10 +288,10 @@ function TrackResultView({
           {t("track.trackAnother")}
         </button>
         {variant === "public" ? (
-          <a className="btn btn-ghost" href="/">
+          <Link className="btn btn-ghost" href="/">
             {t("track.backHome")}
             <ArrowRight size={16} aria-hidden="true" />
-          </a>
+          </Link>
         ) : null}
       </div>
     </section>

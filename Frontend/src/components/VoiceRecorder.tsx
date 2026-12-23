@@ -165,7 +165,7 @@ export function VoiceRecorder({ token, onDone, onTypeInstead }: VoiceRecorderPro
         sum += value * value;
       }
       const rms = Math.sqrt(sum / data.length);
-      const level = Math.min(1, Math.max(0.06, rms * 4.2));
+      const level = Math.min(1, Math.max(0.06, rms * 6.5));
       setLevels((previous) => [...previous.slice(1), level]);
     };
     rafRef.current = requestAnimationFrame(loop);

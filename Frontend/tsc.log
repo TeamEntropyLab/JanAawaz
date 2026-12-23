@@ -1,7 +1,0 @@
-src/lib/api.ts(373,9): error TS2322: Type '({ id: string; description: string; location: string | undefined; } | null)[]' is not assignable to type 'DuplicateCandidate[]'.
-  Type '{ id: string; description: string; location: string | undefined; } | null' is not assignable to type 'DuplicateCandidate'.
-    Type 'null' is not assignable to type 'DuplicateCandidate'.
-src/lib/api.ts(384,29): error TS2677: A type predicate's type must be assignable to its parameter's type.
-  Type 'DuplicateCandidate' is not assignable to type '{ id: string; description: string; location: string | undefined; }'.
-    Property 'location' is optional in type 'DuplicateCandidate' but required in type '{ id: string; description: string; location: string | undefined; }'.
-EXIT:2
