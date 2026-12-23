@@ -37,7 +37,6 @@ export default function MapCanvas({ styleUrl, lat, lng, onPick }: MapCanvasProps
       style: styleUrl,
       center,
       zoom: hasStart ? 13 : 11,
-      attributionControl: true,
     });
     mapRef.current = map;
 

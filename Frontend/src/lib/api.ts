@@ -371,7 +371,7 @@ export async function submitComplaint(
   }
   const rawDuplicates = Array.isArray(source.duplicates) ? source.duplicates : [];
   const duplicates: DuplicateCandidate[] = rawDuplicates
-    .map((item) => {
+    .map((item): DuplicateCandidate | null => {
       const r = asRecord(item);
       const dupId = asString(r.id ?? r.research_id);
       if (!dupId) return null;
@@ -449,18 +449,17 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
   const record = asRecord(data);
   const list = Array.isArray(data) ? data : Array.isArray(record.items) ? record.items : [];
   return list
-    .map((item) => {
+    .map((item): PlaceOption | null => {
       const r = asRecord(item);
       const name = asString(r.name ?? r.display_name ?? r.label);
       if (!name) return null;
-      const place: PlaceOption = {
+      return {
         id: String(r.id ?? name),
         name,
         address: asString(r.address) || undefined,
         lat: typeof r.lat === "number" ? r.lat : typeof r.latitude === "number" ? r.latitude : undefined,
         lng: typeof r.lng === "number" ? r.lng : typeof r.longitude === "number" ? r.longitude : undefined,
       };
-      return place;
     })
     .filter((item): item is PlaceOption => item !== null);
 }

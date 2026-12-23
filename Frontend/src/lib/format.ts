@@ -52,9 +52,10 @@ export function formatPercent(part: number, whole: number): string {
 }
 
 export function maskPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  // Keep the last 4 digits out of the visible mask; the requested visual is a cipher mask.
-  return digits.slice(0, 2) + "##########".slice(0, Math.max(0, digits.length - 2));
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("977") && digits.length > 10) digits = digits.slice(3);
+  const prefix = digits.slice(0, 2).padEnd(2, "9");
+  return `${prefix}##########`;
 }
 
 export function initialsFromPhone(phone: string): string {

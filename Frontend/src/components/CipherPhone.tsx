@@ -12,8 +12,14 @@ const STAGGER = 2;
  * The scramble is only visual. The real phone number stays in page state
  * and is never modified by this component.
  */
-export function maskTarget(phone: string): string {
+function nationalDigits(phone: string): string {
   const digits = phone.replace(/\D/g, "");
+  // Accept +977XXXXXXXXXX or XXXXXXXXXX. The animation never alters the real value.
+  return digits.startsWith("977") && digits.length > 10 ? digits.slice(3) : digits;
+}
+
+export function maskTarget(phone: string): string {
+  const digits = nationalDigits(phone);
   // "98" + 10 hash characters, as requested for the OTP screen.
   const prefix = digits.slice(0, 2).padEnd(2, "9");
   return `${prefix}##########`;

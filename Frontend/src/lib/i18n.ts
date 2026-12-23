@@ -236,6 +236,7 @@ export const en = {
   "report.duplicateTitle": "Possible similar reports",
   "report.duplicateLead":
     "The service found complaints that may be about the same issue. Check them before you submit.",
+  "report.duplicateLoading": "Checking for similar reports…",
   "report.duplicateReason": "Similar wording and a nearby location",
   "report.duplicateSame": "This is the same issue",
   "report.duplicateDifferent": "This is a different issue",
@@ -495,6 +496,7 @@ const ne: Record<TranslationKey, string> = {
   "report.duplicateTitle": "मिल्दोजुल्दो उजुरीहरू",
   "report.duplicateLead":
     "सेवाले एउटै समस्याका हुन सक्ने उजुरी भेट्यो। पेश गर्नुअघि जाँच्नुहोस्।",
+  "report.duplicateLoading": "मिल्दो उजुरी जाँचिँदै…",
   "report.duplicateReason": "मिल्दो शब्द र नजिकको स्थान",
   "report.duplicateSame": "यही समस्या हो",
   "report.duplicateDifferent": "यो फरक समस्या हो",
