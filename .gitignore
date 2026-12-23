@@ -5,56 +5,24 @@ node_modules/
 # Next.js
 .next/
 out/
+next-env.d.ts
 
 # Build outputs
 dist/
 build/
 
-# Environment variables (NEVER commit secrets)
+# Environment variables
 .env*
 !.env.example
 
 # Deployment
 .vercel/
 
-# Logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-pnpm-debug.log*
-
 # Testing
 coverage/
 
 # Caches
 .turbo/
-.cache/
-.eslintcache
 
 # TypeScript
-*.tsbuildinfo
-
-# OS generated files
-.DS_Store
-Thumbs.db
-Desktop.ini
-
-# IDE
-.idea/
-*.swp
-*.swo
-
-# Private keys
-*.pem
-*.key
-
-
-#envs' and sone possible repeatations:
-node_modules
-.next
-out
-.env
-.env.local
-.env.*.local
-next-env.d.ts
 *.tsbuildinfo
