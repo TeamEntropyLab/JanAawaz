@@ -47,3 +47,14 @@ Desktop.ini
 # Private keys
 *.pem
 *.key
+
+
+#envs' and sone possible repeatations:
+node_modules
+.next
+out
+.env
+.env.local
+.env.*.local
+next-env.d.ts
+*.tsbuildinfo
