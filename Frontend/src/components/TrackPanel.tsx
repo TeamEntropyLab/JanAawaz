@@ -10,6 +10,7 @@ import type { TrackResult } from "@/lib/types";
 import { statusKey } from "@/lib/i18n";
 import { useI18n } from "./Providers";
 import { StatusPill } from "./StatusPill";
+import { NotFound } from "./NotFound";
 
 const ID_BODY_RE = /^[A-Z0-9]{4,10}$/;
 
@@ -101,6 +102,18 @@ export function TrackPanel({ variant = "public" }: { variant?: "public" | "app" 
   const loading = state.kind === "loading";
   const showChips = focused || body.length > 0;
   const chipCount = focused ? Math.max(body.length + 1, 1) : body.length;
+
+  // Show not-found screen for not_found errors
+  if (state.kind === "error" && state.error === "not_found") {
+    return (
+      <NotFound
+        title={t("track.notFound")}
+        message={t("track.idInvalid")}
+        actionHref={variant === "public" ? "/" : "/app"}
+        actionLabel={variant === "public" ? t("track.backHome") : t("common.back")}
+      />
+    );
+  }
 
   return (
     <>
