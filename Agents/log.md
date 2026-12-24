@@ -25,3 +25,20 @@
 ### Notes / open items
 - Backend endpoints are assumed and documented; the dashboard shows error/empty states until FastAPI is available.
 - Map needs `NEXT_PUBLIC_MAP_STYLE_URL` to be set; otherwise the manual location fallback is used.
+
+## 2026-12-24 — Database schema and Supabase setup
+
+- **Operator:** Bikash Pandeya
+- **Model:** Claude Sonnet 5.6
+- **Scope:** `Backend/` (database only) and this log. No frontend or backend code.
+
+### Changes
+- Added two migrations: initial schema, and staff roles with manager urgency.
+- Applied both to the Supabase project; added `.env.example`, `.gitignore` and a README.
+
+### Verification
+- SQL rule test passed (status history, transcript protection, manager-only urgency).
+
+### Open items
+- Staff login is undecided.
+- Schema not yet checked against the contract in `Frontend/readme.md`.
