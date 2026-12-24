@@ -127,7 +127,7 @@ export function VoiceRecorder({ token, onDone, onTypeInstead }: VoiceRecorderPro
       setPhase("processing");
       setError(null);
       try {
-        const result = await transcribeAudio(token, blob, `complaint.${extRef.current}`);
+        const result = await transcribeAudio(token, blob);
         if (!mountedRef.current) return;
         if (result.pending_processing && !result.transcript) {
           setPhase("pending");

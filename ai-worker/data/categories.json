@@ -1,0 +1,19 @@
+{
+  "safety": {"base_severity": 7, "keywords": {
+    "fire": 10, "aago": 10, "आगो": 10, "आगलागी": 10, "gas leak": 10, "collapse": 9, "landslide": 9, "pahiro": 9, "पहिरो": 9,
+    "accident": 8, "durghatana": 8, "दुर्घटना": 8, "theft": 7, "chori": 7, "चोरी": 7, "fight": 7, "jhagada": 7, "झगडा": 7}},
+  "electricity": {"base_severity": 5, "keywords": {
+    "electricity": 5, "bijuli": 5, "बिजुली": 5, "विद्युत": 5, "power cut": 6, "outage": 6, "transformer": 7, "ट्रान्सफर्मर": 7,
+    "street light": 4, "pole": 6, "wire": 6, "taar": 6, "तार": 6, "live wire": 10, "wire fallen": 10, "wire has fallen": 10,
+    "taar jharyo": 10, "तार झर्यो": 10, "electric shock": 10, "current lag": 10, "करेन्ट": 10, "sparking": 9}},
+  "water": {"base_severity": 5, "keywords": {
+    "water": 5, "पानी": 5, "khanepani": 5, "खानेपानी": 5, "dhara": 5, "धारा": 5, "pani aayena": 6, "pani aaena": 6,
+    "pani chaina": 6, "pani ko": 5, "pipe": 6, "leakage": 6, "dirty water": 8, "phohor pani": 8, "flood": 9, "बाढी": 9}},
+  "road": {"base_severity": 4, "keywords": {
+    "road": 4, "bato": 4, "बाटो": 4, "सडक": 4, "sadak": 4, "pothole": 6, "khaldo": 6, "खाल्डो": 6, "bridge": 6, "pul": 6,
+    "traffic light": 6, "road blocked": 7, "bato banda": 7, "open manhole": 9}},
+  "sanitation": {"base_severity": 4, "keywords": {
+    "garbage": 4, "waste": 4, "fohor": 4, "phohor": 4, "फोहोर": 4, "trash": 4, "smell": 4, "gandha": 4, "गन्ध": 4,
+    "drain": 5, "dhal": 6, "ढल": 6, "sewage": 7, "sewer": 7, "dead animal": 6, "mosquito": 5}},
+  "other": {"base_severity": 3, "keywords": {}}
+}

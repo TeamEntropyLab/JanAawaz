@@ -1,0 +1,114 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Brand } from "@/components/Brand";
+import { IssueQueue } from "@/components/officer/IssueQueue";
+import { KeywordEditor } from "@/components/officer/KeywordEditor";
+import { Formulas } from "@/components/officer/Formulas";
+import { ApiError } from "@/lib/api";
+import { officerLogin } from "@/lib/officer-api";
+
+const KEY = "ja_officer";
+const TABS = ["Queue", "Keywords", "Formulas"] as const;
+
+export default function OfficerPage() {
+  const [token, setToken] = useState<string | null>(null);
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Queue");
+  const [passcode, setPasscode] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    try {
+      setToken(sessionStorage.getItem(KEY));
+    } catch {
+      /* storage blocked: sign in each time */
+    }
+  }, []);
+
+  const signOut = useCallback(() => {
+    try {
+      sessionStorage.removeItem(KEY);
+    } catch {
+      /* ignore */
+    }
+    setToken(null);
+  }, []);
+
+  async function signIn(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    try {
+      const { token: next } = await officerLogin(passcode);
+      try {
+        sessionStorage.setItem(KEY, next);
+      } catch {
+        /* keep it in memory */
+      }
+      setPasscode("");
+      setToken(next);
+    } catch (e) {
+      setError((e instanceof ApiError && e.detail) || "Could not reach the service. Try again.");
+    }
+  }
+
+  return (
+    <div className="officer">
+      <header className="officer-head">
+        <Brand href="/officer" sub="Officer console" />
+        {token ? (
+          <>
+            <nav aria-label="Officer sections">
+              {TABS.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className="officer-tab"
+                  aria-current={tab === name ? "page" : undefined}
+                  onClick={() => setTab(name)}
+                >
+                  {name}
+                </button>
+              ))}
+            </nav>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={signOut}>
+              Sign out
+            </button>
+          </>
+        ) : null}
+      </header>
+      <main id="main" className="officer-main">
+        {!token ? (
+          <form className="officer-login" onSubmit={signIn}>
+            <h1 className="page-title">Officer sign in</h1>
+            <label className="field-label" htmlFor="passcode">
+              Passcode
+            </label>
+            <input
+              id="passcode"
+              className="input"
+              type="password"
+              autoComplete="current-password"
+              value={passcode}
+              onChange={(e) => setPasscode(e.target.value)}
+              required
+            />
+            {error ? (
+              <p className="note note-error" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <button type="submit" className="btn btn-primary">
+              Sign in
+            </button>
+          </form>
+        ) : tab === "Queue" ? (
+          <IssueQueue token={token} onExpired={signOut} />
+        ) : tab === "Keywords" ? (
+          <KeywordEditor token={token} onExpired={signOut} />
+        ) : (
+          <Formulas token={token} onExpired={signOut} />
+        )}
+      </main>
+    </div>
+  );
+}

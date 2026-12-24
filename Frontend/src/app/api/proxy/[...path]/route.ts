@@ -26,6 +26,9 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
   if (contentType) headers.set("content-type", contentType);
   const authorization = request.headers.get("authorization");
   if (authorization) headers.set("authorization", authorization);
+  // Server-side only: the browser never sees this key.
+  const apiKey = process.env.AI_WORKER_API_KEY;
+  if (apiKey) headers.set("x-api-key", apiKey);
   const accept = request.headers.get("accept");
   if (accept) headers.set("accept", accept);
 

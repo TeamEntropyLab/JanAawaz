@@ -66,20 +66,10 @@ export interface SubmitResult {
   duplicates?: DuplicateCandidate[];
 }
 
-export interface PlaceOption {
-  id: string;
-  name: string;
-  lat?: number;
-  lng?: number;
-  address?: string;
-}
-
 export interface LocationValue {
   address: string;
   municipality: string;
-  municipalityId: string;
   ward: string;
-  wardId: string;
   lat: number | null;
   lng: number | null;
 }
@@ -91,11 +81,8 @@ export interface SubmitPayload {
   address: string;
   municipality: string;
   ward: string;
-  municipalityId?: string;
-  wardId?: string;
   lat: number | null;
   lng: number | null;
-  audio: Blob | null;
   duplicateChoice: "same" | "different" | null;
   duplicateId: string | null;
 }

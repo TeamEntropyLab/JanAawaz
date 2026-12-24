@@ -32,9 +32,7 @@ const STEP_INDEX: Record<Step, number> = {
 const EMPTY_LOCATION: LocationValue = {
   address: "",
   municipality: "",
-  municipalityId: "",
   ward: "",
-  wardId: "",
   lat: null,
   lng: null,
 };
@@ -56,7 +54,7 @@ export default function ReportPage() {
   const [transcript, setTranscript] = useState("");
   const [originalTranscript, setOriginalTranscript] = useState<string | null>(null);
   const [pendingProcessing, setPendingProcessing] = useState(false);
-  const [audio, setAudio] = useState<Blob | null>(null);
+  const [hasAudio, setHasAudio] = useState(false);
   const [transcriptError, setTranscriptError] = useState<string | null>(null);
 
   const [location, setLocation] = useState<LocationValue>(EMPTY_LOCATION);
@@ -77,7 +75,7 @@ export default function ReportPage() {
     setTranscript(recorded.transcript);
     setOriginalTranscript(recorded.originalTranscript);
     setPendingProcessing(recorded.pendingProcessing);
-    setAudio(recorded.audio);
+    setHasAudio(recorded.audio !== null);
     setTranscriptError(null);
     setMode("transcript");
   }
@@ -85,7 +83,7 @@ export default function ReportPage() {
   function handleTypeInstead() {
     setOriginalTranscript(null);
     setPendingProcessing(false);
-    setAudio(null);
+    setHasAudio(false);
     setTranscriptError(null);
     setMode("transcript");
   }
@@ -94,7 +92,7 @@ export default function ReportPage() {
     setTranscript("");
     setOriginalTranscript(null);
     setPendingProcessing(false);
-    setAudio(null);
+    setHasAudio(false);
     setTranscriptError(null);
     setMode("record");
   }
@@ -110,9 +108,7 @@ export default function ReportPage() {
 
   function handleLocationContinue() {
     const errors: LocationErrors = {};
-    if (!location.address.trim()) errors.address = t("report.addressRequired");
-    if (!location.municipality.trim()) errors.municipality = t("report.municipalityRequired");
-    if (!location.ward.trim()) errors.ward = t("report.wardRequired");
+    if (location.lat === null || location.lng === null) errors.pin = t("report.locationRequired");
     setLocationErrors(errors);
     if (Object.keys(errors).length > 0) return;
     setStep("review");
@@ -130,17 +126,13 @@ export default function ReportPage() {
         address: location.address.trim(),
         municipality: location.municipality.trim(),
         ward: location.ward.trim(),
-        municipalityId: location.municipalityId || undefined,
-        wardId: location.wardId || undefined,
         lat: location.lat,
         lng: location.lng,
-        audio,
         duplicateChoice: duplicateSelection?.choice ?? null,
         duplicateId: duplicateSelection?.id ?? null,
       });
       setResult(submitted);
       setResultPending(Boolean(submitted.processing_pending ?? pendingProcessing));
-      setAudio(null);
       setStep("done");
     } catch (error) {
       if (error instanceof ApiError) {
@@ -163,7 +155,6 @@ export default function ReportPage() {
       setSubmitting(false);
     }
   }, [
-    audio,
     duplicateSelection,
     location,
     originalTranscript,
@@ -219,7 +210,7 @@ export default function ReportPage() {
             transcript={transcript}
             originalTranscript={originalTranscript}
             pendingProcessing={pendingProcessing}
-            hasAudio={audio !== null}
+            hasAudio={hasAudio}
             error={transcriptError}
             onChange={(value) => {
               setTranscript(value);
