@@ -176,10 +176,44 @@ export async function sendOtp(phone: string): Promise<void> {
   });
 }
 
+/**
+ * Test authentication feature flag. Enabled only in development/staging.
+ * Production builds must have NODE_ENV=production or explicitly disable this.
+ */
+function isTestAuthEnabled(): boolean {
+  if (typeof window === "undefined") return false;
+  // In production (NODE_ENV === "production"), test auth is always disabled.
+  if (process.env.NODE_ENV === "production") return false;
+  // Otherwise enabled for development/testing.
+  return true;
+}
+
+/**
+ * Check if credentials match the test user.
+ * Test user: phone +977 9812345678, OTP 111111
+ */
+function isTestUser(phone: string, code: string): boolean {
+  if (!isTestAuthEnabled()) return false;
+  return phone === "+9779812345678" && code === "111111";
+}
+
+/**
+ * Generate a mock token for test user.
+ */
+function generateTestToken(): string {
+  return `test_token_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+}
+
 export async function verifyOtp(
   phone: string,
   code: string,
 ): Promise<{ token: string; phone: string }> {
+  // Check test authentication first (development-only bypass).
+  if (isTestUser(phone, code)) {
+    return { token: generateTestToken(), phone };
+  }
+
+  // Fall through to real API for production or mismatched credentials.
   const data = asRecord(
     await request("/auth/verify-otp", {
       method: "POST",
@@ -245,6 +279,29 @@ export async function trackComplaint(id: string): Promise<TrackResult> {
 
 /* ---------------- Authenticated citizen data ---------------- */
 
+/**
+ * Check if a token belongs to the test user (development-only).
+ */
+function isTestToken(token: string): boolean {
+  if (!isTestAuthEnabled()) return false;
+  return token.startsWith("test_token_");
+}
+
+/**
+ * Get a test complaint for development/testing.
+ */
+function getTestComplaint(): Complaint {
+  return {
+    id: "JA-TEST001",
+    description: "Water not coming in Bhaktapur",
+    location: "Bhaktapur, Ward 10",
+    status: "submitted",
+    created_at: new Date().toISOString(),
+    municipality: "Bhaktapur",
+    ward: "10",
+  };
+}
+
 export async function getMyComplaints(
   token: string,
   signal?: AbortSignal,
@@ -258,7 +315,14 @@ export async function getMyComplaints(
       : Array.isArray(record.complaints)
         ? record.complaints
         : [];
-  return list.map(normalizeComplaint).filter((item) => Boolean(item.id));
+  const complaints = list.map(normalizeComplaint).filter((item) => Boolean(item.id));
+
+  // Inject test complaint for test user (development-only).
+  if (isTestToken(token)) {
+    return [getTestComplaint(), ...complaints];
+  }
+
+  return complaints;
 }
 
 export async function transcribeAudio(
