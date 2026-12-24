@@ -221,7 +221,7 @@ PAGE = 500  # Supabase returns at most 1000 rows per request
 
 COLUMNS = ("tracking_id,citizen_id,edited_transcript,original_transcript,latitude,longitude,address,"
            "municipality,ward,embedding,category,severity,matched,needs_review,status,processing_status,"
-           "created_at,group_id,previous_group_id,declined_group,link_type,text_en,audio_path,"
+           "created_at,group_id,previous_group_id,previous_link,declined_group,link_type,text_en,audio_path,"
            "status_history(status,public_note,created_at)")
 
 
@@ -269,7 +269,7 @@ def to_row(r: Report) -> dict:
         "group_id": r.group_id, "previous_group_id": r.previous_group_id, "previous_link": r.previous_link,
         "link_type": r.link, "category": r.category, "severity": r.severity, "matched": r.matched,
         "needs_review": r.needs_review, "text_en": r.text_en, "embedding": r.embedding,
-        "transcript": r.transcript, "original_transcript": r.original_transcript or None,
+        "edited_transcript": r.transcript, "original_transcript": r.original_transcript or None,
     }
 
 
