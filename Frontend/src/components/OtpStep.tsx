@@ -92,7 +92,8 @@ export function OtpStep({ phone, onBack, onVerified }: OtpStepProps) {
       try {
         const result = await verifyOtp(phone, value);
         setPhase("success");
-        successTimer.current = window.setTimeout(() => onVerified(result.token), 750);
+        // Wait for the 2-second animation to complete (1920ms + 40ms delay = 1960ms, round to 2000ms)
+        successTimer.current = window.setTimeout(() => onVerified(result.token), 2000);
       } catch (error) {
         setErrorKind(classifyError(error));
         setPhase("error");
