@@ -1,6 +1,5 @@
 /*
- * Officer endpoints. Path: browser -> /api/proxy -> ai-worker (main.py) -> service.py -> store.py
- * URGENCY KEYWORD DATABASE CONNECTION: nothing here needs to change. Add it in ai-worker/store.py.
+ * Officer endpoints. Path: browser -> /api/proxy -> backend (main.py) -> service.py -> store.py
  */
 import { request } from "./api";
 
@@ -15,6 +14,22 @@ export interface Keyword {
 
 export type Level = "high" | "medium" | "low";
 
+export interface CandidateReview {
+  id: string;
+  similarity: number | null;
+  distance_m: number | null;
+  citizen_choice: "same" | "different" | null;
+  decision: "pending" | "confirmed" | "rejected";
+  same_group: boolean;
+  candidate: {
+    id: string;
+    transcript: string;
+    status: string;
+    place: string;
+    created_at: string;
+  };
+}
+
 export interface Member {
   id: string;
   transcript: string;
@@ -26,6 +41,8 @@ export interface Member {
   matched: { word: string; severity: number }[];
   needs_review: boolean;
   status: string;
+  processing_status: string;
+  has_audio?: boolean;
   place: string;
   lat: number;
   lng: number;
@@ -36,6 +53,7 @@ export interface Member {
   distance_m: number;
   similarity: number | null;
   reporter: string;
+  candidates: CandidateReview[];
 }
 
 export interface Group {
@@ -84,6 +102,11 @@ export const unmerge = (token: string, id: string) => post(`/officer/reports/${i
 export const undoMove = (token: string, id: string) => post(`/officer/reports/${id}/undo`, token);
 export const deleteDuplicate = (token: string, id: string) =>
   request(`/officer/reports/${id}`, { method: "DELETE", token });
+export const confirmCandidate = (token: string, complaintId: string, candidateId: string) =>
+  post(`/officer/candidates/${complaintId}/${candidateId}/confirm`, token);
+export const rejectCandidate = (token: string, complaintId: string, candidateId: string) =>
+  post(`/officer/candidates/${complaintId}/${candidateId}/reject`, token);
+export const reprocessPending = (token: string) => post(`/officer/reprocess`, token);
 export const mergeGroups = (token: string, from: string, into: string) =>
   post(`/officer/groups/${from}/merge`, token, { target_group_id: into });
 export const setStatus = (token: string, group: string, status: string, note: string) =>

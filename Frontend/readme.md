@@ -28,7 +28,7 @@ See `.env.example`. `API_BASE_URL` and `AI_WORKER_API_KEY` are server-side; `NEX
 
 ## Backend
 
-The backend is `../ai-worker`. Routes are listed in `ai-worker/main.py`; setup is in `../ai-worker/README.md`.
+The backend is `../backend`. Routes are listed in `backend/main.py`; setup is in `../backend/README.md` and `../DEPLOYMENT.md`.
 `/officer` is the officer console. The location step uses Leaflet and is limited to Nepal.
 
 ## Design system
@@ -50,4 +50,4 @@ The backend is `../ai-worker`. Routes are listed in `ai-worker/main.py`; setup i
 ## Project notes
 
 - `Frontend/Assets/` holds source assets. The emblem is copied to `public/brand/emblem.svg` and `src/app/icon.svg`.
-- Data is stored in Supabase by the worker (`ai-worker/store.py`).
+- Data is stored in Supabase by the backend (`backend/store.py`).

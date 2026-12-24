@@ -48,7 +48,7 @@ cloudflared --version
 
 ## Step 2: Start the Backend with Tunnel
 
-From the `ai-worker/` directory:
+From the `backend/` directory (with the virtual environment active and `backend/.env` configured):
 
 ```bash
 python start_tunnel.py
@@ -56,20 +56,20 @@ python start_tunnel.py
 
 **What this does:**
 
-1. Starts the FastAPI backend on `localhost:8000`
-2. Waits for it to be healthy (~10 seconds)
-3. Launches Cloudflare quick tunnel
-4. Displays the public URL (looks like: `https://abc123def456.trycloudflare.com`)
-5. Shows the API key to give teammates
+1. Creates `backend/.env` from `.env.example` if missing and fills missing secret values
+2. Starts ONE FastAPI/Uvicorn worker on `127.0.0.1:${PORT}` (default 8000)
+3. Waits for `/health`
+4. Launches the Cloudflare quick tunnel to that same port (the backend is also the AI worker)
+5. Displays the public URL (looks like: `https://abc123def456.trycloudflare.com`)
+6. Shows the API key and officer passcode to give teammates privately
 
 **Expected output:**
 
 ```
 No database configured: data is kept in memory and LOST on restart
 OFFICER_PASSCODE is not set. Temporary officer passcode: ZGkfxoysLTC1
-AI_WORKER_API_KEY is empty: do not expose this service publicly
 
-[waiting for backend to start...]
+(worker starts...)
 
 ======================================================================
 Send these two lines PRIVATELY to teammates (Frontend/.env.local):
@@ -82,6 +82,9 @@ Officer passcode: ZGkfxoysLTC1
 Keep this window open. Ctrl+C stops the worker and the tunnel.
 ```
 
+If `AI_WORKER_API_KEY` is empty, all routes except `/health` fail closed. The tunnel script
+generates one automatically when it is missing; without a tunnel, set it yourself in `.env`.
+
 ## Step 3: Share with Teammates
 
 **Send privately (not in Slack/email permanently):**
@@ -90,7 +93,7 @@ Keep this window open. Ctrl+C stops the worker and the tunnel.
 2. `AI_WORKER_API_KEY` — the API key (also shown in backend logs)
 3. `OFFICER_PASSCODE` — the officer console passcode
 
-**Teammates configure their `Frontend/.env.local`:**
+**Teammates configure their `Frontend/.env.local` on the frontend host, then restart Next.js:**
 
 ```env
 API_BASE_URL=https://abc123def456.trycloudflare.com
@@ -114,8 +117,9 @@ Then restart the frontend: `npm run dev`
 **Security:**
 - Never commit credentials to git
 - The tunnel URL is public but requires the API key
-- API key is generated randomly each run (unless set in `.env`)
-- For production, use proper authentication and HTTPS
+- The API key is persisted in `backend/.env`; it is not rotated on each run
+- The public URL is unprotected except for the `X-API-Key` check, so keep the key private
+- The fixed OTP `111111` is a demo mechanism, not production authentication
 
 **Troubleshooting:**
 
@@ -139,6 +143,7 @@ This is not covered here—refer to [Cloudflare Tunnel documentation](https://de
 
 ## See Also
 
-- `ai-worker/README.md` — Backend setup and configuration
+- `backend/README.md` — Backend setup and configuration
+- `DEPLOYMENT.md` — Full deployment and operations guide
 - `docs/LOCAL_DEVELOPMENT.md` — Local development without tunnel
 - `docs/ENVIRONMENT_VARIABLES.md` — Configuration reference

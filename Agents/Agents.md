@@ -16,13 +16,17 @@ Do not claim or imply a working Hello Sarkar integration unless one has actually
 | Part | Choice |
 |---|---|
 | Frontend | Next.js |
-| Backend | FastAPI (Python), in `ai-worker/` |
-| Database | Supabase |
-| AI inference | Model on a teammate's laptop |
-| AI connectivity | Cloudflare Tunnel |
+| Backend | FastAPI (Python), in `backend/` (also the AI worker) |
+| Database | Supabase (PostgreSQL + REST/RPC + private Storage) |
+| AI inference | Models inside the backend process on a teammate's laptop |
+| AI connectivity | Cloudflare Tunnel to FastAPI |
 | Location | GPS / map pin + Haversine distance |
 
-Only FastAPI talks to the model. The tunnel URL and all keys live in environment variables. Handle the model being offline: save the complaint, mark it `pending_processing`, and allow a retry.
+Only the FastAPI backend talks to the models and Supabase. The tunnel URL and all keys live in
+server-side environment variables. Handle the model being offline: store the audio in the
+private `complaint-audio` bucket, save the complaint with `processing_status`
+`pending_processing` or `failed`, keep it visible to officers, and retry in the background
+(or via `POST /officer/reprocess`).
 
 ## Core flow
 1. Citizen records a voice complaint (Nepali or mixed Nepali-English).
@@ -36,26 +40,29 @@ Only FastAPI talks to the model. The tunnel URL and all keys live in environment
 9. Citizen tracks progress by complaint ID.
 
 ## OTP login
-- MVP: the default code is `111111`, accepted only when `OTP_MODE=mock`, checked only in the backend. If the variable is missing, reject the mock code.
-- Production: real OTP through an SMS gateway.
-- Keep this behind `send_otp(phone)` and `verify_otp(phone, code)`.
-- After verification, issue a session token. Take the phone number from the token, never from the request body.
+- MVP: the fixed code `111111` works for every valid Nepali number (`^9[678]\d{8}$`, normalised to `+977...`) only when `OTP_MODE=mock`. It needs no prior `/auth/send-otp` call and never expires. It is a development/demo mechanism, **not production authentication**.
+- Any other `OTP_MODE` returns 503 because no SMS provider is implemented.
+- Keep auth behind `send_otp(phone)` and `verify_otp(phone, code)`. Use constant-time comparison.
+- After verification, issue a session token (12 hours, held in memory; lost on backend restart). Take the phone number from the token, never from the request body.
 - OTP proves control of a number, not a person's identity.
 - No citizenship upload or OCR. That idea was dropped.
 
 ## Tracking (required)
 - Every complaint/issue gets its own unique, hard-to-guess ID, e.g. `JA-7K3P9Q`. Enforce uniqueness in the database.
-- Show the ID clearly after submission.
+- Show the ID clearly after submission, even when AI processing is still pending.
 - Provide a tracking page where a citizen enters an ID and sees status and progress history.
-- The tracking page must not expose phone numbers, names, audio or transcripts.
+- Public activity time comes from the latest `status_history.created_at`, never from `complaints.updated_at` (row updates include internal AI work).
+- The tracking page must not expose phone numbers, names, audio paths or transcripts.
 - Logged-in citizens can list their own complaints, in case they lose an ID.
-- Default statuses (adjustable): Submitted, Under review, In progress, Resolved, Rejected.
+- Default statuses (adjustable): Submitted, Under review, In progress, Resolved, Rejected. AI `processing_status` is separate.
 
 ## Duplicates
-- Reports merge automatically only when category, distance and similarity all pass (`FORMULAS.md`). Officials can unmerge and undo.
-- Only an official can delete a duplicate. Its tracking ID keeps working and its sender still counts as a supporter.
-- A merged report keeps its own ID and links to the main issue, so tracking still works.
-- Never block a citizen from reporting. A repeat from the same number is a follow-up; a different number adds one supporter.
+- AI only proposes duplicate **candidates** when category, distance and similarity all pass (`FORMULAS.md`). It never merges.
+- The candidate, its similarity/distance and the citizen's same/different answer are saved to `duplicate_candidates`. The citizen answer is only a signal for officers.
+- Only an authenticated officer can confirm a merge; an officer can reject a candidate and undo a confirmed merge. Rejecting or citizen confirmation merges nothing.
+- Reports are never blocked from submission. Each report keeps its own tracking ID and original transcript even when merged; the merged report links to the old main issue.
+- Only an official can delete a duplicate after an official merge. Its tracking ID keeps working and its sender still counts as a supporter.
+- A repeat from the same number is a follow-up; a different number adds one supporter once merged.
 
 ## Rules
 - Always keep the original transcript unchanged.
@@ -65,7 +72,15 @@ Only FastAPI talks to the model. The tunnel URL and all keys live in environment
 - Use only test data while OTP is mocked.
 
 ## Not decided yet
-Ask the team before assuming: SMS provider, per-official login. The duplicate thresholds (200 m, 0.72) are starting values that still need testing on real complaints.
+Ask the team before assuming: SMS provider, per-official login, audio retention period, phone hashing, seed data. The duplicate thresholds (200 m, 0.72) are starting values that still need testing on real complaints.
+
+## Security notes
+- `AI_WORKER_API_KEY` is required for every route except `/health`; the backend fails closed if it is empty.
+- `SUPABASE_SECRET_KEY` is server-side only. Never use `NEXT_PUBLIC_` for backend secrets.
+- `citizens.phone` stores raw phone numbers for the MVP; never return them in public responses.
+- Officer auth uses the shared `OFFICER_PASSCODE` for now.
+- Supabase migrations must not be applied to the hosted project without owner authorization.
+- NLLB translation is CC-BY-NC 4.0 (non-commercial use only).
 
 ## Scope
 Build the path from voice complaint to dashboard to tracking first. Add extras only after it works end to end.

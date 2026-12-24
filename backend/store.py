@@ -1,14 +1,16 @@
 """Data storage. service.py talks to data only through these methods.
 
 SupabaseStore  used when SUPABASE_URL and SUPABASE_SECRET_KEY are set.
-               Tables: Backend/supabase/migrations/
+               Tables: backend/supabase/migrations/
 MemoryStore    used otherwise (and by the tests). Everything is lost on restart.
+               Audio bytes stored by MemoryStore are also lost on restart.
 
-Run ONE uvicorn worker: login sessions and OTP codes are held in memory.
+Run ONE uvicorn worker: login sessions are held in memory.
 """
 import itertools
 import json
 import re
+import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Optional
@@ -33,16 +35,26 @@ class Report:
     matched: list[dict]
     needs_review: bool
     status: str
-    pending_processing: bool
+    processing_status: str
     created_at: datetime
     updated_at: datetime
     group_id: str
     previous_group_id: Optional[str] = None  # set by merge/unmerge, used by undo
-    link: str = "new"  # new | auto | citizen | officer_merged | officer_unmerged
+    previous_link: Optional[str] = None      # link before the last move, used by undo
+    link: str = "new"  # new | officer_merged | officer_unmerged (+ legacy auto/citizen)
     history: list[dict] = field(default_factory=list)
     text_en: str = ""  # English translation, filled in the background
     declined_group: str = ""  # issue the citizen said is NOT the same
     note: str = ""  # public note waiting to be saved with the next status change
+    audio_path: str = ""  # path inside the private storage bucket
+
+    @property
+    def pending_processing(self) -> bool:
+        return self.processing_status != "processed"
+
+    @pending_processing.setter
+    def pending_processing(self, value: bool) -> None:
+        self.processing_status = "pending_processing" if value else "processed"
 
 
 @dataclass
@@ -66,6 +78,10 @@ def seed_rows() -> list[dict]:
                 for word, severity in spec["keywords"].items()]
 
 
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 class MemoryStore:
     name = "memory"
 
@@ -74,6 +90,8 @@ class MemoryStore:
         self._deleted: dict[str, Deleted] = {}
         self._keywords: dict[int, dict] = {}
         self._audit: list[dict] = []
+        self._candidates: dict[tuple[str, str], dict] = {}
+        self._audio: dict[str, bytes] = {}
         self._ids = itertools.count(1)
         for row in seed_rows():
             self.add_keyword(**row)
@@ -118,10 +136,69 @@ class MemoryStore:
             self._reports[report.id] = report
 
     def next_untranslated(self, skip: set) -> Optional[Report]:
-        return next((r for r in self._reports.values() if not r.text_en and r.id not in skip), None)
+        return next((r for r in self._reports.values()
+                     if r.transcript and r.processing_status == "processed"
+                     and not r.text_en and r.id not in skip), None)
+
+    def pending_processing_reports(self) -> list[Report]:
+        return [r for r in self._reports.values() if r.processing_status != "processed"]
 
     def pending_embeddings(self) -> list[Report]:
         return [r for r in self._reports.values() if r.embedding is None]
+
+    # ------------------------------------------------------------ duplicate candidates
+    def save_candidates(self, complaint_id: str, candidates: list[dict]) -> None:
+        for candidate in candidates:
+            candidate_id = candidate["id"]
+            if candidate_id == complaint_id:
+                continue
+            key = (complaint_id, candidate_id)
+            existing = self._candidates.get(key)
+            choice = candidate.get("citizen_choice")
+            if existing:
+                existing["similarity"] = candidate.get("similarity")
+                existing["distance_m"] = candidate.get("distance_m")
+                if choice in ("same", "different"):
+                    existing["citizen_choice"] = choice
+                continue
+            self._candidates[key] = {
+                "complaint_id": complaint_id,
+                "candidate_id": candidate_id,
+                "similarity": candidate.get("similarity"),
+                "distance_m": candidate.get("distance_m"),
+                "citizen_choice": choice if choice in ("same", "different") else None,
+                "decision": "pending",
+                "created_at": _utcnow(),
+                "decided_at": None,
+            }
+
+    def list_candidates(self, complaint_id: Optional[str] = None) -> list[dict]:
+        rows = [dict(c) for c in self._candidates.values()
+                if complaint_id is None or c["complaint_id"] == complaint_id]
+        return sorted(rows, key=lambda c: (c["complaint_id"], c["candidate_id"]))
+
+    def decide_candidate(self, complaint_id: str, candidate_id: str, decision: str) -> bool:
+        row = self._candidates.get((complaint_id, candidate_id))
+        if not row:
+            return False
+        row["decision"] = decision
+        row["decided_at"] = None if decision == "pending" else _utcnow()
+        return True
+
+    def reset_confirmed_candidates(self, report_id: str) -> None:
+        for row in self._candidates.values():
+            if (row["complaint_id"] == report_id or row["candidate_id"] == report_id) \
+                    and row["decision"] == "confirmed":
+                row["decision"] = "pending"
+                row["decided_at"] = None
+
+    # ------------------------------------------------------------ audio (private)
+    def store_audio(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> str:
+        self._audio[key] = data
+        return key
+
+    def get_audio(self, key: str) -> Optional[bytes]:
+        return self._audio.get(key)
 
     # ------------------------------------------------------------ deleted duplicates
     def delete_report(self, report: Report, main: Report) -> None:
@@ -144,7 +221,7 @@ PAGE = 500  # Supabase returns at most 1000 rows per request
 
 COLUMNS = ("tracking_id,citizen_id,edited_transcript,original_transcript,latitude,longitude,address,"
            "municipality,ward,embedding,category,severity,matched,needs_review,status,processing_status,"
-           "created_at,group_id,previous_group_id,declined_group,link_type,text_en,"
+           "created_at,group_id,previous_group_id,declined_group,link_type,text_en,audio_path,"
            "status_history(status,public_note,created_at)")
 
 
@@ -162,21 +239,24 @@ def to_report(row: dict) -> Report:
         if h.get("public_note"):
             entry["note"] = h["public_note"]
         history.append(entry)
-    pending = row["processing_status"] != "processed"
+    processing = row.get("processing_status") or "processed"
     created = parse_time(row["created_at"])
     return Report(
         id=row["tracking_id"], reporter_hash=row["citizen_id"],
-        transcript=row["edited_transcript"] or row["original_transcript"] or "",
-        original_transcript=row["original_transcript"] or "",
-        lat=row["latitude"], lng=row["longitude"], address=row["address"] or "",
-        municipality=row["municipality"] or "", ward="" if row["ward"] is None else str(row["ward"]),
-        embedding=row["embedding"], category=row["category"], severity=row["severity"],
-        matched=row["matched"] or [], needs_review=row["needs_review"],
-        status="pending_processing" if pending and row["status"] == "submitted" else row["status"],
-        pending_processing=pending, created_at=created,
+        transcript=row.get("edited_transcript") or row.get("original_transcript") or "",
+        original_transcript=row.get("original_transcript") or "",
+        lat=row["latitude"], lng=row["longitude"], address=row.get("address") or "",
+        municipality=row.get("municipality") or "", ward="" if row.get("ward") is None else str(row["ward"]),
+        embedding=row.get("embedding"), category=row.get("category") or "other",
+        severity=row.get("severity") if row.get("severity") is not None else 3,
+        matched=row.get("matched") or [], needs_review=bool(row.get("needs_review")),
+        status=row.get("status") or "submitted",
+        processing_status=processing, created_at=created,
         updated_at=parse_time(row["status_history"][-1]["created_at"]) if history else created,
-        group_id=row["group_id"], previous_group_id=row["previous_group_id"], link=row["link_type"],
-        history=history, text_en=row["text_en"] or "", declined_group=row["declined_group"] or "",
+        group_id=row["group_id"], previous_group_id=row.get("previous_group_id"),
+        previous_link=row.get("previous_link"), link=row.get("link_type") or "new",
+        history=history, text_en=row.get("text_en") or "", declined_group=row.get("declined_group") or "",
+        audio_path=row.get("audio_path") or "",
     )
 
 
@@ -185,10 +265,11 @@ def to_row(r: Report) -> dict:
     return {
         "tracking_id": r.id,
         "status": "submitted" if r.status == "pending_processing" else r.status,
-        "processing_status": "pending_processing" if r.pending_processing else "processed",
-        "group_id": r.group_id, "previous_group_id": r.previous_group_id, "link_type": r.link,
-        "category": r.category, "severity": r.severity, "matched": r.matched,
+        "processing_status": r.processing_status,
+        "group_id": r.group_id, "previous_group_id": r.previous_group_id, "previous_link": r.previous_link,
+        "link_type": r.link, "category": r.category, "severity": r.severity, "matched": r.matched,
         "needs_review": r.needs_review, "text_en": r.text_en, "embedding": r.embedding,
+        "transcript": r.transcript, "original_transcript": r.original_transcript or None,
     }
 
 
@@ -206,8 +287,9 @@ class SupabaseStore:
         headers = {"apikey": key}
         if not key.startswith("sb_"):  # legacy service_role JWT. New sb_secret_ keys are not JWTs.
             headers["Authorization"] = f"Bearer {key}"
+        self._root = url.rstrip("/")
         self._http = client or httpx.Client(timeout=20)
-        self._base = url.rstrip("/") + "/rest/v1/"
+        self._base = self._root + "/rest/v1/"
         self._headers = headers
         self._seed_if_empty()
 
@@ -273,16 +355,18 @@ class SupabaseStore:
     # ------------------------------------------------------------ reports
     def _reports(self, extra: dict) -> list[Report]:
         params = {"select": COLUMNS, "order": "created_at,tracking_id", "status_history.order": "id",
-                  "category": "not.is.null", **extra}  # rows without a category were not made by us
+                  **extra}
         return [to_report(row) for row in self._all("complaints", params)]
 
     def add_report(self, report: Report) -> None:
         self._call("POST", "complaints", body={
             **to_row(report), "citizen_id": report.reporter_hash,
-            "original_transcript": report.original_transcript, "edited_transcript": report.transcript,
+            "original_transcript": report.original_transcript or None,
+            "edited_transcript": report.transcript,
             "latitude": report.lat, "longitude": report.lng, "address": report.address,
             "municipality": report.municipality, "ward": ward_number(report.ward),
             "declined_group": report.declined_group, "created_at": report.created_at.isoformat(),
+            "audio_path": report.audio_path or None,
             "priority_score": report.severity, "priority_reasons": report.matched,
             "keywords": [m["word"] for m in report.matched],
         })
@@ -302,15 +386,82 @@ class SupabaseStore:
             report.note = ""
 
     def next_untranslated(self, skip: set) -> Optional[Report]:
-        extra = {"text_en": "eq."}
+        extra = {"text_en": "eq.", "processing_status": "eq.processed", "edited_transcript": "neq."}
         if skip:
             extra["tracking_id"] = f"not.in.({','.join(sorted(skip))})"
-        rows = self._call("GET", "complaints", {"select": COLUMNS, "category": "not.is.null",
+        rows = self._call("GET", "complaints", {"select": COLUMNS,
                                                 "order": "created_at", "limit": 1, **extra})
         return to_report(rows[0]) if rows else None
 
+    def pending_processing_reports(self) -> list[Report]:
+        return self._reports({"processing_status": "neq.processed"})
+
     def pending_embeddings(self) -> list[Report]:
         return self._reports({"embedding": "is.null"})
+
+    # ------------------------------------------------------------ duplicate candidates
+    def save_candidates(self, complaint_id: str, candidates: list[dict]) -> None:
+        if not candidates:
+            return
+        payload = [{
+            "id": c["id"],
+            "similarity": c.get("similarity"),
+            "distance_m": c.get("distance_m"),
+            "keyword_score": c.get("similarity"),
+            "citizen_choice": c.get("citizen_choice"),
+        } for c in candidates]
+        self._call("POST", "rpc/ja_save_duplicate_candidates",
+                   body={"p_complaint": complaint_id, "p_candidates": payload})
+
+    def list_candidates(self, complaint_id: Optional[str] = None) -> list[dict]:
+        rows = self._call("POST", "rpc/ja_candidates", body={"p_complaint": complaint_id})
+        return [{
+            "complaint_id": row["complaint_id"],
+            "candidate_id": row["candidate_id"],
+            "similarity": row.get("similarity"),
+            "distance_m": row.get("distance_m"),
+            "citizen_choice": row.get("citizen_choice"),
+            "decision": row.get("decision") or "pending",
+            "created_at": row.get("created_at"),
+            "decided_at": row.get("decided_at"),
+        } for row in (rows or [])]
+
+    def decide_candidate(self, complaint_id: str, candidate_id: str, decision: str) -> bool:
+        return bool(self._call("POST", "rpc/ja_decide_candidate",
+                               body={"p_complaint": complaint_id, "p_candidate": candidate_id,
+                                     "p_decision": decision}))
+
+    def reset_confirmed_candidates(self, report_id: str) -> None:
+        self._call("POST", "rpc/ja_reset_confirmed_candidates",
+                   body={"p_report": report_id})
+
+    # ------------------------------------------------------------ audio (private bucket)
+    def _storage_error(self, response, path: str):
+        if response.status_code >= 300:
+            raise StoreError(f"storage request failed: HTTP {response.status_code} on {path}")
+
+    def store_audio(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> str:
+        path = f"storage/v1/object/{config.AUDIO_BUCKET}/{key}"
+        headers = dict(self._headers)
+        headers["Content-Type"] = content_type
+        headers["x-upsert"] = "true"
+        try:
+            response = self._http.post(self._root + "/" + path, content=data, headers=headers)
+        except self._errors as exc:
+            raise StoreError(f"cannot reach the database ({type(exc).__name__})") from exc
+        self._storage_error(response, path)
+        return key
+
+    def get_audio(self, key: str) -> Optional[bytes]:
+        path = f"storage/v1/object/{config.AUDIO_BUCKET}/{key}"
+        try:
+            response = self._http.get(self._root + "/" + path, headers=self._headers)
+        except self._errors as exc:
+            raise StoreError(f"cannot reach the database ({type(exc).__name__})") from exc
+        if response.status_code == 404:
+            return None
+        self._storage_error(response, path)
+        return response.content
 
     # ------------------------------------------------------------ deleted duplicates
     def delete_report(self, report: Report, main: Report) -> None:

@@ -1,4 +1,4 @@
-/* Coarse outline of Nepal. Must match ai-worker/core/geo.py. The server re-checks every pin. */
+/* Coarse outline of Nepal. Must match backend/core/geo.py. The server re-checks every pin. */
 const OUTLINE: [number, number][] = [
   [30.2, 80.95],
   [30.45, 81.3],

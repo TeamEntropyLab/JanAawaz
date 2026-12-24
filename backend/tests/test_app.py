@@ -1,0 +1,248 @@
+"""HTTP tests through FastAPI TestClient (no real models, no network, in-memory store)."""
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+import config
+import main
+from service import Service
+from store import MemoryStore
+
+KEY = "test-api-key"
+
+
+class AppTests(unittest.TestCase):
+    def setUp(self):
+        self.patches = [
+            patch.object(config, "API_KEY", KEY),
+            patch.object(config, "OTP_MODE", "mock"),
+            patch.object(config, "OFFICER_PASSCODE", "officer-pass"),
+            patch.object(config, "CLUSTER_RADIUS_M", 200.0),
+            patch.object(config, "SIMILARITY_THRESHOLD", 0.72),
+            patch.object(config, "MAX_AUDIO_BYTES", 1024),
+        ]
+        for p in self.patches:
+            p.start()
+        self.transcribe = lambda data: "pothole on road"
+        self.embed = lambda text: [1.0, 0.0]
+        self.clock = datetime(2026, 12, 24, 10, 0, tzinfo=timezone.utc)
+
+        def tick():
+            self.clock += timedelta(seconds=1)
+            return self.clock
+
+        main._service = Service(
+            MemoryStore(), transcribe=lambda data: self.transcribe(data),
+            embed=lambda text: self.embed(text), translate=lambda text: "translated",
+            now=tick,
+        )
+        self.client = TestClient(main.app)
+        self.headers = {"X-API-Key": KEY}
+
+    def tearDown(self):
+        main._service = None
+        for p in reversed(self.patches):
+            p.stop()
+
+    def auth(self, phone="9812345678"):
+        r = self.client.post("/auth/verify-otp", headers=self.headers,
+                             json={"phone": phone, "code": "111111"})
+        self.assertEqual(r.status_code, 200, r.text)
+        return {"X-API-Key": KEY, "Authorization": f"Bearer {r.json()['token']}"}
+
+    def officer(self):
+        r = self.client.post("/officer/login", headers=self.headers, json={"passcode": "officer-pass"})
+        self.assertEqual(r.status_code, 200, r.text)
+        return {"X-API-Key": KEY, "Authorization": f"Bearer {r.json()['token']}"}
+
+    def submit(self, transcript="pothole near the school", **extra):
+        body = {"transcript": transcript, "lat": 27.7172, "lng": 85.3240, "ward": "5",
+                "municipality": "Kathmandu", **extra}
+        r = self.client.post("/complaints", headers=self.auth(), json=body)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def test_health_needs_no_key(self):
+        r = self.client.get("/health")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["status"], "ok")
+        self.assertEqual(r.json()["database"], "memory")
+
+    def test_fail_closed_when_api_key_empty(self):
+        with patch.object(config, "API_KEY", ""):
+            r = self.client.get("/stats/public", headers=self.headers)
+            self.assertEqual(r.status_code, 503)
+            self.assertIn("not configured", r.json()["detail"])
+            r = self.client.post("/auth/verify-otp", json={"phone": "9812345678", "code": "111111"})
+            self.assertEqual(r.status_code, 503)
+        self.assertEqual(self.client.get("/health").status_code, 200)
+
+    def test_missing_or_wrong_key_rejected(self):
+        self.assertEqual(self.client.get("/stats/public").status_code, 401)
+        self.assertEqual(self.client.get("/stats/public", headers={"X-API-Key": "nope"}).status_code, 401)
+
+    def test_otp_routes_and_validation(self):
+        h = self.headers
+        r = self.client.post("/auth/verify-otp", headers=h,
+                             json={"phone": "+9779812345678", "code": "111111"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["phone"], "+9779812345678")
+        r = self.client.post("/auth/verify-otp", headers=h, json={"phone": "9812345678", "code": "123456"})
+        self.assertEqual(r.status_code, 400)
+        r = self.client.post("/auth/verify-otp", headers=h, json={"phone": "123", "code": "111111"})
+        self.assertEqual(r.status_code, 422)
+        with patch.object(config, "OTP_MODE", ""):
+            r = self.client.post("/auth/send-otp", headers=h, json={"phone": "9812345678"})
+            self.assertEqual(r.status_code, 503)
+
+    def test_citizen_routes_require_token(self):
+        r = self.client.post("/complaints", headers=self.headers,
+                             json={"transcript": "pothole", "lat": 27.7, "lng": 85.3})
+        self.assertEqual(r.status_code, 401)
+        r = self.client.get("/complaints/mine", headers=self.headers)
+        self.assertEqual(r.status_code, 401)
+
+    def test_submit_track_and_mine(self):
+        posted = self.submit()
+        self.assertTrue(posted["id"].startswith("JA-"))
+        self.assertEqual(posted["status"], "submitted")
+        track = self.client.get(f"/complaints/track/{posted['id']}", headers=self.headers)
+        self.assertEqual(track.status_code, 200)
+        data = track.json()
+        self.assertEqual(data["id"], posted["id"])
+        self.assertEqual(data["status"], "submitted")
+        self.assertEqual(data["history"][0]["status"], "submitted")
+        self.assertNotIn("transcript", data)
+        mine = self.client.get("/complaints/mine", headers=self.auth())
+        self.assertEqual(mine.status_code, 200)
+        self.assertEqual([i["id"] for i in mine.json()["items"]], [posted["id"]])
+
+    def test_transcribe_uploads_audio_and_returns_key(self):
+        h = self.auth()
+        r = self.client.post("/complaints/transcribe", headers={**h, "Content-Type": "audio/webm"},
+                             content=b"RIFFxxxxWAVE")
+        self.assertEqual(r.status_code, 200, r.text)
+        data = r.json()
+        self.assertEqual(data["transcript"], "pothole on road")
+        self.assertFalse(data["pending_processing"])
+        self.assertRegex(data["audio_key"], r"^audio/[0-9a-f]{32}\.webm$")
+        self.assertEqual(main._service.store.get_audio(data["audio_key"]), b"RIFFxxxxWAVE")
+        # empty / too large / unreadable
+        self.assertEqual(self.client.post("/complaints/transcribe", headers=h, content=b"").status_code, 400)
+        big = b"x" * (config.MAX_AUDIO_BYTES + 1)
+        self.assertEqual(self.client.post("/complaints/transcribe", headers=h, content=big).status_code, 413)
+
+        def bad(data):
+            raise ValueError("Not a readable recording")
+        self.transcribe = bad
+        r = self.client.post("/complaints/transcribe", headers=h, content=b"junk")
+        self.assertEqual(r.status_code, 422)
+
+    def test_transcribe_asr_failure_returns_pending_key(self):
+        def fail(data):
+            raise RuntimeError("model offline")
+        self.transcribe = fail
+        r = self.client.post("/complaints/transcribe", headers=self.auth(), content=b"bytes")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["pending_processing"])
+        self.assertEqual(r.json()["transcript"], "")
+        self.assertTrue(r.json()["audio_key"].startswith("audio/"))
+
+    def test_duplicate_candidates_endpoint_and_officer_confirm(self):
+        first = self.submit()
+        h = self.auth()
+        r = self.client.post("/complaints/duplicates", headers=h,
+                             json={"transcript": "pothole near school again",
+                                   "lat": 27.7173, "lng": 85.3241})
+        self.assertEqual(r.status_code, 200, r.text)
+        cands = r.json()["candidates"]
+        self.assertEqual(cands[0]["id"], first["id"])
+        second = self.submit("pothole near school again", duplicate_choice="same",
+                             duplicate_of=first["id"])
+        queue = self.client.get("/officer/queue", headers=self.officer())
+        self.assertEqual(queue.status_code, 200)
+        groups = queue.json()["groups"]
+        member = next(m for g in groups for m in g["members"] if m["id"] == second["id"])
+        self.assertEqual(len(member["candidates"]), 1)
+        self.assertEqual(member["candidates"][0]["id"], first["id"])
+        self.assertEqual(member["candidates"][0]["citizen_choice"], "same")
+        # citizen cannot confirm
+        r = self.client.post(f"/officer/candidates/{second['id']}/{first['id']}/confirm", headers=h)
+        self.assertEqual(r.status_code, 401)
+        r = self.client.post(f"/officer/candidates/{second['id']}/{first['id']}/confirm",
+                             headers=self.officer())
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["confirmed"])
+        # after merge both are in one issue
+        queue = self.client.get("/officer/queue", headers=self.officer()).json()["groups"]
+        group = next(g for g in queue if any(m["id"] == first["id"] for m in g["members"]))
+        self.assertEqual({m["id"] for m in group["members"]}, {first["id"], second["id"]})
+        # undo endpoint
+        r = self.client.post(f"/officer/reports/{second['id']}/undo", headers=self.officer())
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["link"], "new")
+
+    def test_officer_status_unmerge_delete_and_reprocess(self):
+        first = self.submit()
+        second = self.submit("pothole near school again")
+        officer = self.officer()
+        # manual merge + status
+        r = self.client.post(f"/officer/groups/{second['id']}/merge", headers=officer,
+                             json={"target_group_id": first["id"]})
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post(f"/officer/groups/{first['id']}/status", headers=officer,
+                             json={"status": "in_progress", "note": "Team sent"})
+        self.assertEqual(r.status_code, 200)
+        tracked = self.client.get(f"/complaints/track/{first['id']}", headers=self.headers).json()
+        self.assertEqual(tracked["status"], "in_progress")
+        self.assertEqual(tracked["history"][-1]["note"], "Team sent")
+        # delete duplicate
+        r = self.client.delete(f"/officer/reports/{second['id']}", headers=officer)
+        self.assertEqual(r.status_code, 200, r.text)
+        tracked = self.client.get(f"/complaints/track/{second['id']}", headers=self.headers)
+        self.assertEqual(tracked.status_code, 200)
+        # reprocess route
+        r = self.client.post("/officer/reprocess", headers=officer)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("reprocessed", r.json())
+
+    def test_keyword_routes(self):
+        officer = self.officer()
+        listed = self.client.get("/officer/keywords", headers=officer)
+        self.assertEqual(listed.status_code, 200)
+        self.assertTrue(any(k["word"] == "pothole" for k in listed.json()))
+        r = self.client.post("/officer/keywords", headers=officer,
+                             json={"word": "mystery", "category": "safety", "severity": 9})
+        self.assertEqual(r.status_code, 200, r.text)
+        key = r.json()["id"]
+        r = self.client.put(f"/officer/keywords/{key}", headers=officer,
+                            json={"word": "mystery", "category": "water", "severity": 5})
+        self.assertEqual(r.status_code, 200)
+        r = self.client.delete(f"/officer/keywords/{key}", headers=officer)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("rescored", r.json())
+
+    def test_stats_and_not_found(self):
+        self.submit()
+        stats = self.client.get("/stats/public", headers=self.headers)
+        self.assertEqual(stats.status_code, 200)
+        self.assertEqual(stats.json()["total"], 1)
+        r = self.client.get("/complaints/track/JA-NOPE00", headers=self.headers)
+        self.assertEqual(r.status_code, 404)
+
+    def test_expected_routes_exist(self):
+        paths = set(main.app.openapi()["paths"])
+        for path in ("/health", "/auth/send-otp", "/auth/verify-otp", "/complaints",
+                     "/complaints/transcribe", "/complaints/duplicates", "/complaints/mine",
+                     "/complaints/track/{report_id}", "/stats/public", "/officer/login",
+                     "/officer/queue", "/officer/reprocess",
+                     "/officer/candidates/{complaint_id}/{candidate_id}/confirm",
+                     "/officer/candidates/{complaint_id}/{candidate_id}/reject",
+                     "/officer/keywords"):
+            self.assertIn(path, paths)
+
+
+if __name__ == "__main__":
+    unittest.main()

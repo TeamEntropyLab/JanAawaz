@@ -55,6 +55,7 @@ export default function ReportPage() {
   const [originalTranscript, setOriginalTranscript] = useState<string | null>(null);
   const [pendingProcessing, setPendingProcessing] = useState(false);
   const [hasAudio, setHasAudio] = useState(false);
+  const [audioKey, setAudioKey] = useState<string | null>(null);
   const [transcriptError, setTranscriptError] = useState<string | null>(null);
 
   const [location, setLocation] = useState<LocationValue>(EMPTY_LOCATION);
@@ -76,6 +77,7 @@ export default function ReportPage() {
     setOriginalTranscript(recorded.originalTranscript);
     setPendingProcessing(recorded.pendingProcessing);
     setHasAudio(recorded.audio !== null);
+    setAudioKey(recorded.audioKey);
     setTranscriptError(null);
     setMode("transcript");
   }
@@ -84,6 +86,7 @@ export default function ReportPage() {
     setOriginalTranscript(null);
     setPendingProcessing(false);
     setHasAudio(false);
+    setAudioKey(null);
     setTranscriptError(null);
     setMode("transcript");
   }
@@ -93,12 +96,14 @@ export default function ReportPage() {
     setOriginalTranscript(null);
     setPendingProcessing(false);
     setHasAudio(false);
+    setAudioKey(null);
     setTranscriptError(null);
     setMode("record");
   }
 
   function handleTranscriptContinue() {
-    if (!transcript.trim()) {
+    // A stored recording can be submitted even without a transcript.
+    if (!transcript.trim() && !(pendingProcessing && audioKey)) {
       setTranscriptError(t("report.transcriptRequired"));
       return;
     }
@@ -123,6 +128,7 @@ export default function ReportPage() {
         transcript: transcript.trim(),
         originalTranscript,
         pendingProcessing,
+        audioKey,
         address: location.address.trim(),
         municipality: location.municipality.trim(),
         ward: location.ward.trim(),
@@ -155,6 +161,7 @@ export default function ReportPage() {
       setSubmitting(false);
     }
   }, [
+    audioKey,
     duplicateSelection,
     location,
     originalTranscript,
@@ -286,7 +293,9 @@ export default function ReportPage() {
                   {t("report.editTranscript")}
                 </button>
               </div>
-              <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.7 }}>{transcript}</p>
+              <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.7 }}>
+                {transcript || t("report.reviewStatusPending")}
+              </p>
               {pendingProcessing ? (
                 <p className="note note-warn" role="status" style={{ marginTop: 12 }}>
                   <WarningCircle size={18} weight="fill" aria-hidden="true" />
