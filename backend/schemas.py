@@ -30,6 +30,7 @@ class Complaint(Draft):
     ward: str = Field("", max_length=20)
     duplicate_choice: Optional[Literal["same", "different"]] = None
     duplicate_of: Optional[str] = Field(None, max_length=20)
+    audio_key: Optional[str] = Field(None, max_length=120)
 
 
 class Merge(BaseModel):

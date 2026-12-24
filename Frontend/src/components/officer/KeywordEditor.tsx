@@ -1,6 +1,6 @@
 "use client";
 
-/* URGENCY KEYWORD EDITOR. Database connection point: ai-worker/store.py (see the large comment there). */
+/* URGENCY KEYWORD EDITOR. Keyword storage lives in backend/store.py. */
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   CATEGORIES,

@@ -13,6 +13,7 @@ export interface RecordedResult {
   originalTranscript: string | null;
   pendingProcessing: boolean;
   audio: Blob | null;
+  audioKey: string | null;
 }
 
 interface VoiceRecorderProps {
@@ -66,6 +67,7 @@ export function VoiceRecorder({ token, onDone, onTypeInstead }: VoiceRecorderPro
   const startedAtRef = useRef(0);
   const chunksRef = useRef<Blob[]>([]);
   const audioBlobRef = useRef<Blob | null>(null);
+  const audioKeyRef = useRef<string | null>(null);
   const extRef = useRef("webm");
   const mountedRef = useRef(true);
 
@@ -129,6 +131,7 @@ export function VoiceRecorder({ token, onDone, onTypeInstead }: VoiceRecorderPro
       try {
         const result = await transcribeAudio(token, blob);
         if (!mountedRef.current) return;
+        audioKeyRef.current = result.audioKey ?? null;
         if (result.pending_processing && !result.transcript) {
           setPhase("pending");
           return;
@@ -138,6 +141,7 @@ export function VoiceRecorder({ token, onDone, onTypeInstead }: VoiceRecorderPro
           originalTranscript: result.original_transcript ?? result.transcript,
           pendingProcessing: result.pending_processing,
           audio: blob,
+          audioKey: result.audioKey ?? null,
         });
       } catch {
         // The model or backend is unavailable. Keep the audio and the complaint,
@@ -210,6 +214,7 @@ export function VoiceRecorder({ token, onDone, onTypeInstead }: VoiceRecorderPro
       const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
       chunksRef.current = [];
       audioBlobRef.current = null;
+      audioKeyRef.current = null;
 
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) chunksRef.current.push(event.data);
@@ -274,6 +279,7 @@ export function VoiceRecorder({ token, onDone, onTypeInstead }: VoiceRecorderPro
       originalTranscript: null,
       pendingProcessing: true,
       audio: audioBlobRef.current,
+      audioKey: audioKeyRef.current,
     });
   }
 

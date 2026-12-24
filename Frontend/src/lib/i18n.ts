@@ -248,7 +248,7 @@ export const en = {
   "report.duplicateCheckFailed":
     "We could not check for similar reports right now. You can still submit.",
   "report.sameIssueNote":
-    "Your report will be linked to the existing complaint. You keep your own Research ID.",
+    "Your answer is shared with the officer who reviews this report. Your report is not merged automatically and keeps its own Research ID.",
   "report.processingPendingNote":
     "Transcription is still pending. Your report will be saved now and processed when the service is available.",
   "report.unsavedNote": "Your details stay on this page until the complaint is sent.",
@@ -509,7 +509,7 @@ const ne: Record<TranslationKey, string> = {
   "report.duplicateCheckFailed":
     "अहिले मिल्दो उजुरी जाँच्न सकिएन। तपाईं उजुरी पेश गर्न सक्नुहुन्छ।",
   "report.sameIssueNote":
-    "तपाईंको उजुरी पहिलेको उजुरीसँग जोडिनेछ। तपाईंको आफ्नै रिसर्च आईडी रहन्छ।",
+    "तपाईंको जवाफ यो उजुरी समीक्षा गर्ने अधिकारीलाई मात्र देखाइन्छ। उजुरी स्वतः गाभिँदैन र तपाईंको आफ्नै रिसर्च आईडी रहन्छ।",
   "report.processingPendingNote":
     "ट्रान्सक्रिप्शन बाँकी छ। तपाईंको उजुरी अहिले सुरक्षित हुनेछ र सेवा उपलब्ध हुँदा प्रशोधन हुनेछ।",
   "report.unsavedNote": "उजुरी नपठाइएसम्म तपाईंको विवरण यही पृष्ठमा रहन्छ।",

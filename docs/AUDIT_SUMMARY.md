@@ -1,3 +1,8 @@
+> **Historical report.** This describes an earlier state of the repository. Some claims are
+> outdated (for example automatic merging, hash-only phone numbers, and `ai-worker/` paths).
+> For the current system see [`README.md`](../README.md), [`DEPLOYMENT.md`](../DEPLOYMENT.md),
+> and [`docs/API_REFERENCE.md`](API_REFERENCE.md).
+
 # Documentation Audit & Update Summary
 
 **Date:** December 24, 2026  

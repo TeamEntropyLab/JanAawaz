@@ -55,6 +55,7 @@ export interface TranscribeResult {
   transcript: string;
   original_transcript?: string;
   pending_processing: boolean;
+  audioKey?: string | null;
 }
 
 export interface SubmitResult {
@@ -78,6 +79,7 @@ export interface SubmitPayload {
   transcript: string;
   originalTranscript: string | null;
   pendingProcessing: boolean;
+  audioKey: string | null;
   address: string;
   municipality: string;
   ward: string;

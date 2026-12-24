@@ -1,4 +1,4 @@
-"""The deterministic math: similarity, merge rule, priority and ordering. See FORMULAS.md."""
+"""The deterministic math: similarity, candidate match rule, priority and ordering. See FORMULAS.md."""
 import math
 
 import config
@@ -19,8 +19,12 @@ def compare(report, anchor) -> tuple[float, float | None]:
     return distance, similarity
 
 
-def can_merge(report, anchor) -> tuple[float, float] | None:
-    """(distance, similarity) when all three merge conditions hold, otherwise None."""
+def match_candidate(report, anchor) -> tuple[float, float] | None:
+    """(distance, similarity) when the candidate rules hold, otherwise None.
+
+    A match only proposes a duplicate candidate. It never merges reports;
+    an authorised officer must confirm every merge.
+    """
     if report.category != anchor.category:
         return None
     distance, similarity = compare(report, anchor)

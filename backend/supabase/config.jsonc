@@ -75,11 +75,9 @@
     },
 
     "seed": {
-      // If enabled, seeds the database after migrations during a db reset.
-      "enabled": true,
-      // Specifies an ordered list of seed files to load during db reset.
-      // Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-      "sql_paths": ["./seed.sql"]
+      // No seed data is required. Urgency keywords are seeded by the backend on first run.
+      "enabled": false,
+      "sql_paths": []
     },
 
     "network_restrictions": {

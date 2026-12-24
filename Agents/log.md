@@ -1,5 +1,30 @@
 # Change log — JanAawaz
 
+## 2026-12-24 — Backend consolidation, OTP, candidate-only duplicates, resilient audio processing
+
+- **Operator:** Suyog Pandey
+- **Model:** Buffy (DeepSeek V4.1 Flash Efficient, Freebuff)
+- **Scope:** `backend/`, `Frontend/`, docs, Supabase local migrations.
+
+### Summary
+- Consolidated the backend into `backend/` (FastAPI + local AI worker + `backend/supabase/`). Retired `Backend/` and `ai-worker/` after verification.
+- **OTP:** `111111` works for every valid Nepali number (`^9[678]\d{8}$`, normalised to `+977...`) only in `OTP_MODE=mock`, without a prior send-OTP call, never expires, constant-time compare, independent of the removed `DEMO_OTP`. Other modes return 503. Sessions expire after 12 hours and are in memory.
+- **Duplicates:** removed all automatic merging. `submit()` and `reprocess_pending()` now only save candidate rows (`save_candidates`). Added officer `confirm_candidate` / `reject_candidate`, undo resets confirmed candidates, and `previous_link` restores link state. Added additive migration `20261224000300_duplicate_review.sql` (`similarity_score`, `previous_link`, candidate RPCs, updated `ja_save_reports`).
+- **AI resilience:** `POST /complaints/transcribe` uploads audio to the private `complaint-audio` bucket before ASR and returns `audio_key`. Audio-only complaints can be submitted and get a Research ID while processing is pending. `processing_status` (`pending_processing`/`processed`/`failed`) is separate from citizen status. Background retry plus `POST /officer/reprocess` retry pending/failed work idempotently; ASR can later transcribe stored audio. Removed the `category not.is.null` filter that hid unprocessed rows.
+- **Public tracking:** activity time uses latest `status_history.created_at`, not `complaints.updated_at`; regression tests added.
+- **Security:** backend API key now fails closed when empty; audio keys validated; raw phone numbers still stored in `citizens` (documented); officer passcode model preserved.
+- **Frontend:** audio key handoff for pending transcriptions, pending-audio submission, officer candidate review UI (confirm/reject), processing state and retry button, misleading auto-merge labels removed, citizen note updated. No redesign.
+- **Config:** canonical `backend/.env.example`, removed unused `DEMO_OTP`, disabled unused Supabase seed config, config loads `backend/.env`.
+- **Docs:** rewrote README, added `DEPLOYMENT.md`, updated FORMULAS, TUNNEL, API/environment/local docs, Supabase README, marked old audit reports historical.
+
+### Verification
+- Backend: `cd backend && python -m unittest discover tests` — 84 tests pass (memory store + mocked Supabase HTTP + FastAPI TestClient route/transcribe checks).
+- Frontend: `npm run typecheck` and `npm run build` both passed in this pass.
+- Supabase CLI was not installed, so the hosted project was not contacted or modified. Migrations remain local and require owner authorization before applying.
+- No browser walkthrough was performed in this pass.
+
+---
+
 ## 2026-12-24 — Test features, 404 image, animation timing (UPDATED)
 
 - **Operator:** Suyog

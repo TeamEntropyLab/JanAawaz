@@ -278,10 +278,12 @@ export async function transcribeAudio(token: string, audio: Blob): Promise<Trans
   );
   const transcript = asString(data.transcript ?? data.text);
   const pending = Boolean(data.pending_processing) || !transcript;
+  const audioKey = asString(data.audio_key) || null;
   return {
     transcript,
     original_transcript: asString(data.original_transcript, transcript) || undefined,
     pending_processing: pending,
+    audioKey,
   };
 }
 
@@ -347,6 +349,7 @@ export async function submitComplaint(
         transcript: payload.transcript,
         original_transcript: payload.originalTranscript,
         pending_processing: payload.pendingProcessing,
+        audio_key: payload.audioKey,
         address: payload.address,
         municipality: payload.municipality,
         ward: payload.ward,

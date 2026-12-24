@@ -1,3 +1,7 @@
+> **Historical report.** This describes an earlier state of the repository (before backend
+> consolidation, candidate-only duplicates, durable audio storage, and the new OTP flow).
+> For current behaviour see [`README.md`](../README.md) and [`DEPLOYMENT.md`](../DEPLOYMENT.md).
+
 # Second-Pass Documentation Audit Report
 
 **Date:** December 24, 2026  
