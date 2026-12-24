@@ -5,20 +5,27 @@
 alter table public.complaints
   add column if not exists previous_link text;
 
-create table if not exists public.duplicate_candidates (
-  complaint_id    uuid not null references public.complaints(id) on delete cascade,
-  candidate_id    uuid not null references public.complaints(id) on delete cascade,
-  similarity      double precision,
-  distance_m      double precision,
-  keyword_score   double precision,
-  citizen_choice  text check (citizen_choice in ('same', 'different')),
-  decision        text not null default 'pending'
+alter table public.complaints
+  add column if not exists previous_link text;
+
+-- Add missing columns to duplicate_candidates table (created in 000000 migration)
+alter table public.duplicate_candidates
+  add column if not exists similarity double precision,
+  add column if not exists distance_m double precision,
+  add column if not exists keyword_score double precision,
+  add column if not exists citizen_choice text check (citizen_choice in ('same', 'different')),
+  add column if not exists decision text not null default 'pending'
                   check (decision in ('pending', 'confirmed', 'rejected')),
-  created_at      timestamptz not null default now(),
-  decided_at      timestamptz,
-  primary key (complaint_id, candidate_id),
-  check (complaint_id <> candidate_id)
-);
+  add column if not exists created_at timestamptz not null default now(),
+  add column if not exists decided_at timestamptz;
+
+-- Ensure primary key exists (it should from 000000 migration)
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'duplicate_candidates_pkey') then
+    alter table public.duplicate_candidates add primary key (complaint_id, candidate_id);
+  end if;
+end $$;
 
 create index if not exists duplicate_candidates_candidate_idx
   on public.duplicate_candidates (candidate_id);
@@ -177,6 +184,7 @@ begin
       keywords          = array(select value->>'word' from jsonb_array_elements(r->'matched')),
       needs_review      = (r->>'needs_review')::boolean,
       text_en           = r->>'text_en',
+      edited_transcript = r->>'edited_transcript',
       embedding         = case when jsonb_typeof(r->'embedding') = 'array'
                             then array(select value::double precision
                                        from jsonb_array_elements_text(r->'embedding'))
