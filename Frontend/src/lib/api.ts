@@ -1,7 +1,6 @@
 import type {
   Complaint,
   DuplicateCandidate,
-  PlaceOption,
   PublicStats,
   SubmitPayload,
   SubmitResult,
@@ -44,7 +43,7 @@ interface RequestOptions {
   method?: string;
   token?: string | null;
   body?: unknown;
-  formData?: FormData;
+  raw?: Blob;
   timeoutMs?: number;
   signal?: AbortSignal;
 }
@@ -58,8 +57,8 @@ function codeFromStatus(status: number): ApiErrorCode {
   return "server";
 }
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", token, body, formData, timeoutMs = 20000, signal } = options;
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = "GET", token, body, raw, timeoutMs = 20000, signal } = options;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -73,8 +72,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let payload: BodyInit | undefined;
-  if (formData) {
-    payload = formData;
+  if (raw) {
+    headers["Content-Type"] = "application/octet-stream";
+    payload = raw;
   } else if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     payload = JSON.stringify(body);
@@ -112,6 +112,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 
   if (!response.ok) {
+    // Sessions are held in server memory, so a restart signs everyone out.
+    if (response.status === 401 && token && !path.startsWith("/officer")) {
+      localStorage.removeItem("ja_token");
+      localStorage.removeItem("ja_phone");
+      window.location.assign("/");
+    }
     const detailObj =
       data && typeof data === "object" && "detail" in data
         ? (data as { detail?: unknown }).detail
@@ -176,44 +182,10 @@ export async function sendOtp(phone: string): Promise<void> {
   });
 }
 
-/**
- * Test authentication feature flag. Enabled only in development/staging.
- * Production builds must have NODE_ENV=production or explicitly disable this.
- */
-function isTestAuthEnabled(): boolean {
-  if (typeof window === "undefined") return false;
-  // In production (NODE_ENV === "production"), test auth is always disabled.
-  if (process.env.NODE_ENV === "production") return false;
-  // Otherwise enabled for development/testing.
-  return true;
-}
-
-/**
- * Check if credentials match the test user.
- * Test user: phone +977 9812345678, OTP 111111
- */
-function isTestUser(phone: string, code: string): boolean {
-  if (!isTestAuthEnabled()) return false;
-  return phone === "+9779812345678" && code === "111111";
-}
-
-/**
- * Generate a mock token for test user.
- */
-function generateTestToken(): string {
-  return `test_token_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-}
-
 export async function verifyOtp(
   phone: string,
   code: string,
 ): Promise<{ token: string; phone: string }> {
-  // Check test authentication first (development-only bypass).
-  if (isTestUser(phone, code)) {
-    return { token: generateTestToken(), phone };
-  }
-
-  // Fall through to real API for production or mismatched credentials.
   const data = asRecord(
     await request("/auth/verify-otp", {
       method: "POST",
@@ -279,29 +251,6 @@ export async function trackComplaint(id: string): Promise<TrackResult> {
 
 /* ---------------- Authenticated citizen data ---------------- */
 
-/**
- * Check if a token belongs to the test user (development-only).
- */
-function isTestToken(token: string): boolean {
-  if (!isTestAuthEnabled()) return false;
-  return token.startsWith("test_token_");
-}
-
-/**
- * Get a test complaint for development/testing.
- */
-function getTestComplaint(): Complaint {
-  return {
-    id: "JA-TEST001",
-    description: "Water not coming in Bhaktapur",
-    location: "Bhaktapur, Ward 10",
-    status: "submitted",
-    created_at: new Date().toISOString(),
-    municipality: "Bhaktapur",
-    ward: "10",
-  };
-}
-
 export async function getMyComplaints(
   token: string,
   signal?: AbortSignal,
@@ -315,29 +264,16 @@ export async function getMyComplaints(
       : Array.isArray(record.complaints)
         ? record.complaints
         : [];
-  const complaints = list.map(normalizeComplaint).filter((item) => Boolean(item.id));
-
-  // Inject test complaint for test user (development-only).
-  if (isTestToken(token)) {
-    return [getTestComplaint(), ...complaints];
-  }
-
-  return complaints;
+  return list.map(normalizeComplaint).filter((item) => Boolean(item.id));
 }
 
-export async function transcribeAudio(
-  token: string,
-  audio: Blob,
-  fileName = "complaint.webm",
-): Promise<TranscribeResult> {
-  const form = new FormData();
-  form.append("file", audio, fileName);
+export async function transcribeAudio(token: string, audio: Blob): Promise<TranscribeResult> {
   const data = asRecord(
     await request("/complaints/transcribe", {
       method: "POST",
       token,
-      formData: form,
-      timeoutMs: 90000,
+      raw: audio,
+      timeoutMs: 180000,
     }),
   );
   const transcript = asString(data.transcript ?? data.text);
@@ -403,28 +339,22 @@ export async function submitComplaint(
   token: string,
   payload: SubmitPayload,
 ): Promise<SubmitResult> {
-  const form = new FormData();
-  form.append("transcript", payload.transcript);
-  if (payload.originalTranscript !== null) {
-    form.append("original_transcript", payload.originalTranscript);
-  }
-  form.append("pending_processing", String(payload.pendingProcessing));
-  form.append("address", payload.address);
-  form.append("municipality", payload.municipality);
-  form.append("ward", payload.ward);
-  if (payload.municipalityId) form.append("municipality_id", payload.municipalityId);
-  if (payload.wardId) form.append("ward_id", payload.wardId);
-  if (payload.lat !== null) form.append("lat", String(payload.lat));
-  if (payload.lng !== null) form.append("lng", String(payload.lng));
-  if (payload.duplicateChoice) form.append("duplicate_choice", payload.duplicateChoice);
-  if (payload.duplicateId) form.append("duplicate_of", payload.duplicateId);
-  if (payload.audio) form.append("audio", payload.audio, "complaint.webm");
-
   const data = asRecord(
     await request("/complaints", {
       method: "POST",
       token,
-      formData: form,
+      body: {
+        transcript: payload.transcript,
+        original_transcript: payload.originalTranscript,
+        pending_processing: payload.pendingProcessing,
+        address: payload.address,
+        municipality: payload.municipality,
+        ward: payload.ward,
+        lat: payload.lat,
+        lng: payload.lng,
+        duplicate_choice: payload.duplicateChoice,
+        duplicate_of: payload.duplicateId,
+      },
       timeoutMs: 60000,
     }),
   );
@@ -458,72 +388,4 @@ export async function submitComplaint(
         : payload.pendingProcessing,
     duplicates,
   };
-}
-
-/* ---------------- Locations ---------------- */
-
-export interface NamedOption {
-  id: string;
-  name: string;
-}
-
-function normalizeOptions(raw: unknown): NamedOption[] {
-  const record = asRecord(raw);
-  const list = Array.isArray(raw)
-    ? raw
-    : Array.isArray(record.items)
-      ? record.items
-      : Array.isArray(record.municipalities)
-        ? record.municipalities
-        : Array.isArray(record.wards)
-          ? record.wards
-          : [];
-  return list
-    .map((item) => {
-      if (typeof item === "string") return { id: item, name: item };
-      const r = asRecord(item);
-      const name = asString(r.name ?? r.title);
-      const id = String(r.id ?? r.code ?? name);
-      return name ? { id, name } : null;
-    })
-    .filter((item): item is NamedOption => item !== null);
-}
-
-export async function getMunicipalities(signal?: AbortSignal): Promise<NamedOption[]> {
-  return normalizeOptions(await request("/locations/municipalities", { signal, timeoutMs: 12000 }));
-}
-
-export async function getWards(
-  municipalityId: string,
-  signal?: AbortSignal,
-): Promise<NamedOption[]> {
-  return normalizeOptions(
-    await request(`/locations/wards?municipality_id=${encodeURIComponent(municipalityId)}`, {
-      signal,
-      timeoutMs: 12000,
-    }),
-  );
-}
-
-export async function searchPlaces(query: string, signal?: AbortSignal): Promise<PlaceOption[]> {
-  const data = await request<unknown>(
-    `/locations/search?q=${encodeURIComponent(query)}`,
-    { signal, timeoutMs: 12000 },
-  );
-  const record = asRecord(data);
-  const list = Array.isArray(data) ? data : Array.isArray(record.items) ? record.items : [];
-  return list
-    .map((item): PlaceOption | null => {
-      const r = asRecord(item);
-      const name = asString(r.name ?? r.display_name ?? r.label);
-      if (!name) return null;
-      return {
-        id: String(r.id ?? name),
-        name,
-        address: asString(r.address) || undefined,
-        lat: typeof r.lat === "number" ? r.lat : typeof r.latitude === "number" ? r.latitude : undefined,
-        lng: typeof r.lng === "number" ? r.lng : typeof r.longitude === "number" ? r.longitude : undefined,
-      };
-    })
-    .filter((item): item is PlaceOption => item !== null);
 }

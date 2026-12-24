@@ -6,3 +6,9 @@ node_modules
 next-env.d.ts
 *.tsbuildinfo
 *.log
+
+node_modules/
+.next/
+.env
+.env.local
+*.tsbuildinfo
