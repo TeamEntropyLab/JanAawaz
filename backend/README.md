@@ -23,7 +23,7 @@ Run exactly **one** Uvicorn worker. Login sessions are stored in memory and lost
 Leave `SUPABASE_URL` and `SUPABASE_SECRET_KEY` both empty for in-memory mode (data and stored
 audio are lost on restart). Health check: `GET /health` (no API key needed).
 
-Public tunnel: `python start_tunnel.py` (needs `cloudflared`; see [`../TUNNEL.md`](../TUNNEL.md)).
+Public tunnel: `python start_tunnel.py` (needs `cloudflared`; see section 13 in [`../DEPLOYMENT.md`](../DEPLOYMENT.md)).
 
 ## Layout
 

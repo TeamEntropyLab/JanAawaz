@@ -133,13 +133,20 @@ hosted Supabase project and do not need ML models.
 ## Documentation
 
 - [DEPLOYMENT.md](DEPLOYMENT.md) — architecture, setup, operations, limitations
-- [FORMULAS.md](FORMULAS.md) — candidate matching, priority and public statistics
-- [TUNNEL.md](TUNNEL.md) — Cloudflare Tunnel
-- [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md) — local setup
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — local setup and development guide
 - [docs/API_REFERENCE.md](docs/API_REFERENCE.md) — endpoints
 - [docs/ENVIRONMENT_VARIABLES.md](docs/ENVIRONMENT_VARIABLES.md) — configuration
+- [docs/FORMULAS.md](docs/FORMULAS.md) — candidate matching, priority and public statistics
 - [backend/supabase/README.md](backend/supabase/README.md) — schema and storage
-- [Agents/Agents.md](Agents/Agents.md) — development rules and change log
+- [AGENTS.md](AGENTS.md) — development rules and change log
+
+- [docs/API_REFERENCE.md](docs/API_REFERENCE.md) for complete API documentation
+- [docs/ENVIRONMENT_VARIABLES.md](docs/ENVIRONMENT_VARIABLES.md) for all environment variables
+- [docs/FORMULAS.md](docs/FORMULAS.md) for matching, priority and statistics formulas
+
+- TUNNEL.md content is now incorporated into DEPLOYMENT.md (section 13)
+- docs/LOCAL_DEVELOPMENT.md content is now in docs/DEVELOPMENT.md
+- Agents/Agents.md has been consolidated into root AGENTS.md
 
 ## Unresolved decisions (documented, not silently decided)
 
