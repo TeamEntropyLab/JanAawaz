@@ -111,3 +111,20 @@
 ### Open items
 - Staff login is undecided.
 - Schema not yet checked against the contract in `Frontend/readme.md`.
+
+## 2026-12-24 — AI backend merged with main and connected to Supabase
+
+- **Operator:** name not given
+- **Model:** Claude Sonnet 5.6
+
+### Changes
+- Merged `local-models-tunnel` into main and applied the report-boxes update.
+- New migration `20261224000200_ai_worker.sql`; `ai-worker/store.py` now stores data in Supabase.
+- Added deleting duplicates; reports saved while the model is down are retried and merged.
+- Removed the browser-only test login (the backend accepts `111111` when `OTP_MODE=mock`) and the `JA-TEST001` fixture.
+- Public tracking no longer returns the transcript.
+- Fixed the map covering the location button on wide screens.
+
+### Verification
+- Unit tests, typecheck, production build (fonts stubbed), end-to-end run on local Postgres 16 + PostgREST, browser walkthrough.
+- Not tested: real AI models, a real Cloudflare tunnel, the hosted Supabase project.

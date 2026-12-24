@@ -8,7 +8,6 @@ import { useI18n } from "./Providers";
 import type { TranslationKey } from "@/lib/i18n";
 
 export const NEPAL_PHONE_RE = /^9[678]\d{8}$/;
-const TEST_PHONE = "9812345678";
 
 function errorMessage(error: unknown, t: (key: TranslationKey) => string): string {
   if (error instanceof ApiError) {
@@ -49,14 +48,6 @@ export function PhoneStep({ onSent }: PhoneStepProps) {
 
     setError(null);
     setSending(true);
-
-    // Test user: skip backend call, go directly to OTP
-    if (phone === TEST_PHONE) {
-      onSent(`+977${phone}`);
-      return;
-    }
-
-    // Real user: call backend to send OTP
     try {
       await sendOtp(`+977${phone}`);
       onSent(`+977${phone}`);

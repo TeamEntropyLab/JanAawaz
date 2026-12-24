@@ -29,13 +29,20 @@ DELAY_DAYS = int(os.getenv("DELAY_DAYS", "7"))            # public "delayed" fig
 # --- Models ---
 ASR_MODEL = os.getenv("ASR_MODEL", "DOAIxILPRL-KU/nepalienglish-codemix-model-small")
 HF_TOKEN = os.getenv("HF_TOKEN", "")  # the ASR repo is gated
+# Nepali -> English for officer reports. Licence: CC-BY-NC 4.0 (non-commercial use only).
+TRANSLATE_MODEL = os.getenv("TRANSLATE_MODEL", "facebook/nllb-200-distilled-600M")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
 DEVICE = os.getenv("DEVICE", "auto")  # auto | cpu | cuda
 OFFLINE_MODE = _bool("OFFLINE_MODE", False)
 if OFFLINE_MODE:
     os.environ["HF_HUB_OFFLINE"] = "1"
 
+# --- Database (Supabase). Leave both empty to keep data in memory. ---
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY", "").strip()
+
 # --- Auth and limits ---
+OTP_MODE = os.getenv("OTP_MODE", "")  # "mock" accepts DEMO_OTP; anything else rejects it
 API_KEY = os.getenv("AI_WORKER_API_KEY", "")
 PHONE_HASH_PEPPER = os.getenv("PHONE_HASH_PEPPER", "")
 OFFICER_PASSCODE = os.getenv("OFFICER_PASSCODE", "")

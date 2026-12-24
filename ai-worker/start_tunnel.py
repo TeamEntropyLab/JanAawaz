@@ -57,6 +57,10 @@ def main():
     env = prepare_env()
     if not env.get("HF_TOKEN"):
         print("Note: HF_TOKEN is empty in .env. Voice transcription fails unless the model is already cached.")
+    if not (env.get("SUPABASE_URL") and env.get("SUPABASE_SECRET_KEY")):
+        print("WARNING: no Supabase values in .env. Reports will be LOST when this stops.")
+    if env.get("OTP_MODE") != "mock":
+        print("WARNING: OTP_MODE=mock is missing in .env, so nobody can sign in.")
     if healthy():
         sys.exit(f"Something is already running on port {PORT}. Stop it first.")
 

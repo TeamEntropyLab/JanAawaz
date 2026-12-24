@@ -16,7 +16,7 @@ Do not claim or imply a working Hello Sarkar integration unless one has actually
 | Part | Choice |
 |---|---|
 | Frontend | Next.js |
-| Backend | FastAPI (Python) |
+| Backend | FastAPI (Python), in `ai-worker/` |
 | Database | Supabase |
 | AI inference | Model on a teammate's laptop |
 | AI connectivity | Cloudflare Tunnel |
@@ -36,7 +36,7 @@ Only FastAPI talks to the model. The tunnel URL and all keys live in environment
 9. Citizen tracks progress by complaint ID.
 
 ## OTP login
-- MVP: the default code is `1111`, accepted only when `OTP_MODE=mock`, checked only in the backend. If the variable is missing, reject the mock code.
+- MVP: the default code is `111111`, accepted only when `OTP_MODE=mock`, checked only in the backend. If the variable is missing, reject the mock code.
 - Production: real OTP through an SMS gateway.
 - Keep this behind `send_otp(phone)` and `verify_otp(phone, code)`.
 - After verification, issue a session token. Take the phone number from the token, never from the request body.
@@ -52,7 +52,8 @@ Only FastAPI talks to the model. The tunnel URL and all keys live in environment
 - Default statuses (adjustable): Submitted, Under review, In progress, Resolved, Rejected.
 
 ## Duplicates
-- Never merge automatically. Show candidates for an official to confirm, with undo.
+- Reports merge automatically only when category, distance and similarity all pass (`FORMULAS.md`). Officials can unmerge and undo.
+- Only an official can delete a duplicate. Its tracking ID keeps working and its sender still counts as a supporter.
 - A merged report keeps its own ID and links to the main issue, so tracking still works.
 - Never block a citizen from reporting. A repeat from the same number is a follow-up; a different number adds one supporter.
 
@@ -64,7 +65,7 @@ Only FastAPI talks to the model. The tunnel URL and all keys live in environment
 - Use only test data while OTP is mocked.
 
 ## Not decided yet
-Ask the team before assuming: transcription and language models, SMS provider, how officials log in, duplicate distance and similarity thresholds.
+Ask the team before assuming: SMS provider, per-official login. The duplicate thresholds (200 m, 0.72) are starting values that still need testing on real complaints.
 
 ## Scope
 Build the path from voice complaint to dashboard to tracking first. Add extras only after it works end to end.

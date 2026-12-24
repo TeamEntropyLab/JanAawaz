@@ -4,6 +4,8 @@ Run:  uvicorn main:app --host 127.0.0.1 --port 8000      (ONE worker, see store.
 """
 import hmac
 import logging
+import threading
+import time
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -13,14 +15,22 @@ from fastapi.responses import JSONResponse
 import config
 import schemas
 from service import Service, ServiceError
-from services import asr_svc, embed_svc
-from store import MemoryStore
+from services import asr_svc, embed_svc, translate_svc
+from store import MemoryStore, StoreError, SupabaseStore
 
 log = logging.getLogger("ai-worker")
 
-# >>> DATABASE: swap MemoryStore() for your database store here. See store.py.
-store = MemoryStore()
-service = Service(store, embed_svc.embed)
+if bool(config.SUPABASE_URL) != bool(config.SUPABASE_SECRET_KEY):
+    raise SystemExit("Set BOTH SUPABASE_URL and SUPABASE_SECRET_KEY in ai-worker/.env, or neither.")
+if config.SUPABASE_URL:
+    try:
+        store = SupabaseStore(config.SUPABASE_URL, config.SUPABASE_SECRET_KEY)
+    except StoreError as exc:
+        raise SystemExit(f"Database not ready: {exc}\nCheck the two SUPABASE values and run: npx supabase db push")
+else:
+    store = MemoryStore()
+    log.warning("No database configured: data is kept in memory and LOST on restart")
+service = Service(store, embed_svc.embed, translate=translate_svc.to_english)
 
 if not config.OFFICER_PASSCODE:
     log.warning("OFFICER_PASSCODE is not set. Temporary officer passcode: %s", service.passcode)
@@ -52,9 +62,16 @@ def service_error(_request: Request, exc: ServiceError):
     return JSONResponse({"detail": exc.detail}, status_code=exc.status)
 
 
+@app.exception_handler(StoreError)
+def store_error(_request: Request, exc: StoreError):
+    log.error("%s", exc)
+    return JSONResponse({"detail": "The database is not available. Try again."}, status_code=503)
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok", "asr_model": config.ASR_MODEL, "offline_mode": config.OFFLINE_MODE}
+    return {"status": "ok", "asr_model": config.ASR_MODEL, "offline_mode": config.OFFLINE_MODE,
+            "database": store.name}
 
 
 api = APIRouter(dependencies=[Depends(require_api_key)])
@@ -137,6 +154,12 @@ def unmerge(report_id: str):
     return {"ok": True}
 
 
+@api.delete("/officer/reports/{report_id}", dependencies=[Depends(officer)])
+def delete_duplicate(report_id: str):
+    service.delete_duplicate(report_id)
+    return {"ok": True}
+
+
 @api.post("/officer/reports/{report_id}/undo", dependencies=[Depends(officer)])
 def undo(report_id: str):
     service.undo(report_id)
@@ -155,26 +178,8 @@ def set_status(group_id: str, body: schemas.Status):
     return {"ok": True}
 
 
-################################################################################
-#                                                                              #
-#   URGENCY KEYWORDS: END-TO-END ENDPOINTS                                     #
-#                                                                              #
-#   These four routes are complete and working against memory. To connect the  #
-#   database you do NOT edit them: edit the five keyword methods in store.py.  #
-#                                                                              #
-#     GET    /officer/keywords          -> [{id, word, category, severity}]    #
-#     POST   /officer/keywords          {word, category, severity}             #
-#     PUT    /officer/keywords/{id}     {word, category, severity}             #
-#     DELETE /officer/keywords/{id}                                            #
-#                                                                              #
-#   POST / PUT / DELETE also re-score open reports and return how many changed. #
-#                                                                              #
-#   ----- SPACE FOR FINAL CONNECTION (per-officer accounts, audit user) -----  #
-#                                                                              #
-#                                                                              #
-#                                                                              #
-#   ------------------------------------------------------------------------   #
-################################################################################
+# ---------------------------------------------------------------- urgency keywords
+# Changes re-score open reports and return how many changed.
 
 
 @api.get("/officer/keywords", dependencies=[Depends(officer)])
@@ -198,3 +203,29 @@ def delete_keyword(keyword_id: int):
 
 
 app.include_router(api)
+
+
+def background():
+    """Load the models at startup, then translate new reports without delaying citizens."""
+    for name, load in (("speech", asr_svc.load), ("embedding", lambda: embed_svc.embed("ready")),
+                       ("translation", translate_svc.load)):
+        try:
+            if name == "speech":
+                with asr_svc._lock:
+                    load()
+            else:
+                load()
+            log.warning("%s model ready", name)
+        except Exception as exc:
+            log.error("%s model failed to load: %s", name, type(exc).__name__)
+    while True:
+        try:
+            retried = service.reprocess_pending()
+            if not service.translate_pending() and not retried:
+                time.sleep(2)
+        except Exception as exc:
+            log.error("background work failed: %s", type(exc).__name__)
+            time.sleep(60)
+
+
+threading.Thread(target=background, daemon=True).start()

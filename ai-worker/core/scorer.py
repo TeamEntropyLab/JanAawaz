@@ -42,6 +42,6 @@ def priority_score(severity: int, unique_reporters: int) -> float:
 
 
 def sort_key(group: dict):
-    """Urgent first, then priority, severity, crowd size, waiting longest, id."""
-    return (not group["urgent"], -group["score"], -group["severity"], -group["reporters"],
+    """High, then medium, then low. Inside a level: priority, severity, crowd size, waiting longest, id."""
+    return ({"high": 0, "medium": 1, "low": 2}[group["level"]], -group["score"], -group["severity"], -group["reporters"],
             group["oldest_at"], group["group_id"])

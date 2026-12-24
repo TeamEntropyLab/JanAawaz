@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { formatDateTime } from "@/lib/format";
 import {
+  deleteDuplicate,
   getQueue,
   mergeGroups,
   setStatus,
@@ -29,7 +30,6 @@ const LINKS: Record<string, string> = {
 export function IssueQueue({ token, onExpired }: { token: string; onExpired: () => void }) {
   const [queue, setQueue] = useState<Queue | null>(null);
   const [closed, setClosed] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { error, call } = useOfficerCall(onExpired);
 
@@ -57,11 +57,8 @@ export function IssueQueue({ token, onExpired }: { token: string; onExpired: () 
     () => (queue?.groups ?? []).map((g) => ({ id: g.group_id, ...g.centroid, urgent: g.urgent })),
     [queue],
   );
-  const urgent = groups.filter((g) => g.urgent);
-  const others = groups.filter((g) => !g.urgent);
 
   function select(id: string) {
-    setOpen(id);
     document.getElementById(id)?.scrollIntoView({ block: "center" });
   }
 
@@ -79,10 +76,13 @@ export function IssueQueue({ token, onExpired }: { token: string; onExpired: () 
           params={queue!.parameters}
           closed={closed}
           busy={busy}
-          expanded={open === g.group_id}
-          onToggle={() => setOpen(open === g.group_id ? null : g.group_id)}
           onUnmerge={(id) => act(() => unmerge(token, id))}
           onUndo={(id) => act(() => undoMove(token, id))}
+          onDelete={(id) => {
+            if (window.confirm(`Permanently delete duplicate ${id}? This cannot be undone.`)) {
+              void act(() => deleteDuplicate(token, id));
+            }
+          }}
           onMerge={(into) => act(() => mergeGroups(token, g.group_id, into))}
           onStatus={(status, note) => act(() => setStatus(token, g.group_id, status, note))}
         />
@@ -110,8 +110,9 @@ export function IssueQueue({ token, onExpired }: { token: string; onExpired: () 
           <div className="queue-map">
             <LeafletMap points={points} onSelect={select} />
           </div>
-          {section("Urgent", urgent)}
-          {section("Other issues", others)}
+          {section("High urgency", groups.filter((g) => g.level === "high"))}
+          {section("Medium urgency", groups.filter((g) => g.level === "medium"))}
+          {section("Low urgency", groups.filter((g) => g.level === "low"))}
         </>
       )}
     </>
@@ -124,10 +125,9 @@ interface IssueProps {
   params: Parameters;
   closed: boolean;
   busy: boolean;
-  expanded: boolean;
-  onToggle: () => void;
   onUnmerge: (id: string) => void;
   onUndo: (id: string) => void;
+  onDelete: (id: string) => void;
   onMerge: (into: string) => void;
   onStatus: (status: string, note: string) => void;
 }
@@ -138,135 +138,164 @@ function Issue(props: IssueProps) {
   const [note, setNote] = useState("");
   const [into, setInto] = useState("");
   const target = props.others.some((o) => o.group_id === into) ? into : "";
+  const merged = g.report_count > 1;
 
   return (
-    <article id={g.group_id} className="issue" data-urgent={g.urgent}>
-      <button type="button" className="issue-head" aria-expanded={props.expanded} onClick={props.onToggle}>
-        <span className="issue-rank">{g.rank}</span>
-        <span className="issue-text">
-          <strong>{g.headline}</strong>
-          <span>
-            {words(g.category)}, {g.place}. {g.report_count} report(s) from {g.reporters} person(s).{" "}
-            {words(g.status)}
-          </span>
+    <article id={g.group_id} className="issue" data-level={g.level}>
+      <header className="issue-top">
+        <span className="level" data-level={g.level}>
+          {g.level} urgency
         </span>
-        <span className="issue-score">
-          <strong>{g.score}</strong>
-          <span>
-            {g.severity} × {g.multiplier}
-          </span>
+        <h3>
+          #{g.rank} {words(g.category)}
+        </h3>
+        <span className="issue-meta">
+          {merged ? `${g.report_count} merged reports from ${g.reporters} person(s)` : "1 report"}
+          {g.deleted_count ? ` (${g.deleted_count} duplicate(s) deleted)` : ""}. Status:{" "}
+          {words(g.status)}. Priority {g.severity} × {g.multiplier} = {g.score}
         </span>
-      </button>
+      </header>
 
-      {props.expanded ? (
-        <div className="issue-body">
-          <p className="issue-math">
-            Priority = severity {g.severity} × crowd min({params.crowd_cap}, 1 + {params.crowd_step} × (
-            {g.reporters} − 1)) = {g.severity} × {g.multiplier} = {g.score}
-          </p>
-          <ul>
-            {g.members.map((m) => (
-              <li key={m.id} className="member">
-                <p>
-                  <strong className="mono-id">{m.id}</strong> {LINKS[m.link]}
-                  {m.is_anchor ? ", anchor" : ""}
-                </p>
-                <p>{m.transcript}</p>
-                <p className="field-hint">
-                  Severity {m.severity} ({words(m.category)}).{" "}
-                  {m.matched.length
-                    ? `Keywords: ${m.matched.map((k) => `${k.word} ${k.severity}`).join(", ")}.`
-                    : "No keyword matched, please review."}
-                </p>
-                <p className="field-hint">
-                  {m.is_anchor
-                    ? "Others are measured from this report."
-                    : `From anchor: ${m.distance_m} m (limit ${params.radius_m}), similarity ${
-                        m.similarity ?? "not available"
-                      } (minimum ${params.similarity_threshold}).`}{" "}
-                  {m.place}. {formatDateTime(m.created_at, "en")}. Reporter {m.reporter}.
-                </p>
-                <div className="member-actions">
-                  {g.report_count > 1 ? (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      disabled={busy}
-                      onClick={() => props.onUnmerge(m.id)}
-                    >
-                      Unmerge
-                    </button>
-                  ) : null}
-                  {m.can_undo ? (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      disabled={busy}
-                      onClick={() => props.onUndo(m.id)}
-                    >
-                      Undo last move
-                    </button>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          {!closed && props.others.length ? (
-            <div className="issue-actions">
-              <label>
-                Merge this issue into
-                <select className="input" value={target} onChange={(e) => setInto(e.target.value)}>
-                  <option value="">Choose an issue</option>
-                  {props.others.map((o) => (
-                    <option key={o.group_id} value={o.group_id}>
-                      #{o.rank} {o.category}: {o.headline.slice(0, 50)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={busy || !target}
-                onClick={() => props.onMerge(target)}
-              >
-                Merge
-              </button>
+      <div className="issue-body">
+        {g.members.map((m) => (
+          <section key={m.id} className="report-box">
+            <div className="report-box-head">
+              <strong className="mono-id">{m.id}</strong>
+              <span className="level" data-level={m.level}>
+                {m.level}
+              </span>
+              <span className="issue-meta">{formatDateTime(m.created_at, "en")}</span>
             </div>
-          ) : null}
+            <dl className="report-grid">
+              <div className="wide">
+                <dt>Issue in English</dt>
+                <dd>{m.text_en || "Translating…"}</dd>
+              </div>
+              <div className="wide">
+                <dt>Original report</dt>
+                <dd>{m.transcript}</dd>
+                {m.original_transcript !== m.transcript ? (
+                  <dd className="field-hint">As first heard: {m.original_transcript}</dd>
+                ) : null}
+              </div>
+              <div>
+                <dt>Location</dt>
+                <dd>{m.place}</dd>
+                <dd>
+                  <a
+                    href={`https://www.openstreetmap.org/?mlat=${m.lat}&mlon=${m.lng}#map=18/${m.lat}/${m.lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {m.lat.toFixed(5)}, {m.lng.toFixed(5)}
+                  </a>
+                </dd>
+              </div>
+              <div>
+                <dt>Category and severity</dt>
+                <dd>
+                  {words(m.category)}, {m.severity} of 10
+                </dd>
+                <dd className="field-hint">
+                  {m.matched.length
+                    ? `Keywords: ${m.matched.map((k) => k.word).join(", ")}`
+                    : "No keyword matched, please review"}
+                </dd>
+              </div>
+            </dl>
+            <p className="field-hint">
+              {LINKS[m.link]}
+              {merged && !m.is_anchor
+                ? `. ${m.distance_m} m from first report (limit ${params.radius_m}), similarity ${
+                    m.similarity ?? "not available"
+                  } (minimum ${params.similarity_threshold})`
+                : ""}
+              . Reporter {m.reporter}.
+            </p>
+            <div className="member-actions">
+              {merged ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={busy}
+                  onClick={() => props.onUnmerge(m.id)}
+                >
+                  Unmerge this report
+                </button>
+              ) : null}
+              {merged && !m.is_anchor ? (
+                <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => props.onDelete(m.id)}>
+                  Delete duplicate
+                </button>
+              ) : null}
+              {m.can_undo ? (
+                <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => props.onUndo(m.id)}>
+                  Undo last move
+                </button>
+              ) : null}
+            </div>
+          </section>
+        ))}
 
+        {!closed ? (
           <div className="issue-actions">
             <label>
-              New status
-              <select className="input" value={status} onChange={(e) => setNext(e.target.value)}>
-                <option value="">Choose a status</option>
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {words(s)}
+              Merge this issue into
+              <select
+                className="input"
+                value={target}
+                disabled={!props.others.length}
+                onChange={(e) => setInto(e.target.value)}
+              >
+                <option value="">{props.others.length ? "Choose an issue" : "No other open issue yet"}</option>
+                {props.others.map((o) => (
+                  <option key={o.group_id} value={o.group_id}>
+                    #{o.rank} {words(o.category)}: {o.members[0].transcript.slice(0, 50)}
                   </option>
                 ))}
               </select>
             </label>
-            <label>
-              Note to citizens (optional)
-              <input className="input" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
-            </label>
             <button
               type="button"
-              className="btn btn-primary"
-              disabled={busy || !status}
-              onClick={() => {
-                props.onStatus(status, note);
-                setNext("");
-                setNote("");
-              }}
+              className="btn btn-secondary"
+              disabled={busy || !target}
+              onClick={() => props.onMerge(target)}
             >
-              Save status
+              Merge
             </button>
           </div>
+        ) : null}
+
+        <div className="issue-actions">
+          <label>
+            New status
+            <select className="input" value={status} onChange={(e) => setNext(e.target.value)}>
+              <option value="">Choose a status</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {words(s)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Note to citizens (optional)
+            <input className="input" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy || !status}
+            onClick={() => {
+              props.onStatus(status, note);
+              setNext("");
+              setNote("");
+            }}
+          >
+            Save status
+          </button>
         </div>
-      ) : null}
+      </div>
     </article>
   );
 }

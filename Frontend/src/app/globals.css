@@ -2949,13 +2949,6 @@ a.report-row:hover {
     gap: 24px;
   }
 
-  .map-frame {
-    height: 100%;
-    min-height: 400px;
-    position: sticky;
-    top: 88px;
-  }
-
   .wizard-card {
     padding: 40px;
   }
@@ -3121,3 +3114,20 @@ a.report-row:hover {
 .formulas > div { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .formulas dt { font-weight: 700; }
 .formulas dd { margin: 4px 0 0; }
+
+/* Officer report boxes */
+.issue[data-level="high"] { border: 2px solid var(--red); }
+.issue-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 14px 16px; }
+.issue[data-level="high"] .issue-top { background: var(--red-soft); }
+.issue-top h3 { margin: 0; font-size: var(--text-lg); text-transform: capitalize; }
+.issue-meta { font-size: var(--text-sm); color: var(--muted); }
+.level { padding: 3px 10px; border-radius: var(--radius-pill); font-size: var(--text-sm); font-weight: 700; text-transform: capitalize; background: var(--paper-deep); color: var(--ink); }
+.level[data-level="high"] { background: var(--red); color: #fff; }
+.level[data-level="medium"] { background: var(--amber-soft); color: var(--amber); }
+.report-box { border: 1px solid var(--line-strong); border-radius: var(--radius-control); padding: 12px; display: grid; gap: 10px; }
+.report-box-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 0; }
+.report-grid > div { border: 1px solid var(--line); border-radius: var(--radius-button); padding: 10px; overflow-wrap: anywhere; }
+.report-grid > .wide { grid-column: 1 / -1; }
+.report-grid dt { font-size: var(--text-sm); font-weight: 700; color: var(--muted); }
+.report-grid dd { margin: 4px 0 0; }

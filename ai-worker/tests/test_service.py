@@ -13,6 +13,8 @@ from core.geo import haversine_m, in_nepal  # noqa: E402
 from service import Service, ServiceError  # noqa: E402
 from store import MemoryStore  # noqa: E402
 
+config.OTP_MODE = "mock"
+
 KTM = (27.7172, 85.3240)
 
 
@@ -158,6 +160,65 @@ class Ordering(Base):
         a = self.send("pothole", "a")["id"]
         self.send("pothole", "b", lat=28.2, lng=83.98)
         self.assertEqual(self.groups()[0]["members"][0]["id"], a)
+
+
+class Reports(Base):
+    def test_mixed_nepali_report_is_understood(self):
+        a = self.send("सिलामंगलको area नि र एउटा रोडमा जाम भएर पाइप फुटेउ यता")["id"]
+        g = self.group_of(a)
+        self.assertEqual((g["category"], g["severity"], g["level"]), ("water", 7, "medium"))
+
+    def test_translation_fills_in_later(self):
+        self.s._translate = lambda text: "There is a fire"
+        a = self.send("डढेको छ")["id"]
+        self.assertEqual(self.group_of(a)["members"][0]["text_en"], "")
+        self.assertTrue(self.s.translate_pending())
+        g = self.group_of(a)
+        self.assertEqual((g["members"][0]["text_en"], g["level"]), ("There is a fire", "high"))
+        self.assertFalse(self.s.translate_pending())
+
+    def test_levels_order_before_score(self):
+        for i in range(8):
+            self.send("garbage", f"p{i}")                  # low, 4 x 2 = 8
+        self.send("water", "z", lat=28.2, lng=83.98)       # medium, 5
+        self.assertEqual([g["level"] for g in self.groups()], ["medium", "low"])
+
+
+class Duplicates(Base):
+    def test_delete_duplicate_keeps_id_and_supporter(self):
+        a, b = self.send("pothole", "a")["id"], self.send("pothole", "b")["id"]
+        with self.assertRaises(ServiceError):
+            self.s.delete_duplicate(a)  # the first report stays
+        self.s.delete_duplicate(b)
+        g = self.group_of(a)
+        self.assertEqual((g["report_count"], g["reporters"], g["deleted_count"]), (1, 2, 1))
+        self.s.set_status(g["group_id"], "resolved", "Fixed")
+        tracked = self.s.track(b)
+        self.assertEqual((tracked["id"], tracked["status"], tracked["history"][-1]["note"]), (b, "resolved", "Fixed"))
+        self.assertEqual([m["id"] for m in self.s.mine("b")], [b])
+        with self.assertRaises(ServiceError):
+            self.s.delete_duplicate(b)
+
+    def test_cannot_delete_a_single_report(self):
+        with self.assertRaises(ServiceError):
+            self.s.delete_duplicate(self.send("pothole")["id"])
+
+    def test_tracking_hides_the_transcript(self):
+        self.assertNotIn("description", self.s.track(self.send("pothole")["id"]))
+
+    def test_pending_report_is_retried_and_merged(self):
+        a = self.send("pothole", "a")["id"]
+
+        def broken(_):
+            raise RuntimeError
+
+        self.s._embed = broken
+        b = self.send("pothole", "b")["id"]
+        self.assertEqual(self.s.reprocess_pending(), 0)
+        self.s._embed = fake_embed
+        self.assertEqual(self.s.reprocess_pending(), 1)
+        self.assertEqual(self.group_of(b)["group_id"], self.group_of(a)["group_id"])
+        self.assertEqual(self.s.track(b)["status"], "submitted")
 
 
 class Lifecycle(Base):

@@ -34,8 +34,8 @@ No match: category "other", severity 3, flagged for review.
 m is rounded to 4 decimals and P to 2.
 
 ## 6. Queue order
-    urgent = S ≥ URGENT_SEVERITY            [8]
-Sort by: urgent first, P high to low, S high to low, n high to low, oldest anchor, issue id.
+    urgency level: high if S ≥ URGENT_SEVERITY [8], medium if S ≥ 5, otherwise low
+Sort by: high, then medium, then low; inside a level P high to low, S high to low, n high to low, oldest anchor, issue id.
 This is why a live wire (9 × 1.0 = 9) sits above a theft reported by 8 people (7 × 2.0 = 14).
 
 ## 7. Map centre of an issue
@@ -49,3 +49,6 @@ Ray-casting point-in-polygon on a coarse outline, or within 8 km of its edge.
     delayed     = open reports older than DELAY_DAYS     [7]
     unaddressed = open reports DELAY_DAYS old or newer (includes ones being worked on)
     total       = completed + delayed + unaddressed       (rejected are excluded)
+
+## 10. Deleted duplicates
+An officer may delete any report in a merged issue except the first. Its sender still counts in n (section 5), and its Research ID shows the first report's progress.

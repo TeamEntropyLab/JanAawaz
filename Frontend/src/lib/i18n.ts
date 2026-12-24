@@ -187,7 +187,7 @@ export const en = {
   "report.noAudioNote": "No recording was saved. The typed complaint will be submitted.",
   "report.locationTitle": "Where is the issue?",
   "report.locationLead":
-    "Search, use your current location, or tap the map to place a pin. You can also enter the address manually.",
+    "Use your current location, or tap the map to place a pin. You can also enter the address.",
   "report.searchPlaceholder": "Search a place or landmark",
   "report.searchBtn": "Search",
   "report.searchNoResults": "No places found. Move the pin or enter the address manually.",
@@ -451,7 +451,7 @@ const ne: Record<TranslationKey, string> = {
   "report.noAudioNote": "कुनै रेकर्डिङ सुरक्षित भएन। टाइप गरिएको उजुरी पेश हुनेछ।",
   "report.locationTitle": "समस्या कहाँ छ?",
   "report.locationLead":
-    "खोज्नुहोस्, आफ्नो हालको स्थान प्रयोग गर्नुहोस्, वा नक्सामा थिचेर पिन राख्नुहोस्। ठेगाना हातैले पनि लेख्न सकिन्छ।",
+    "आफ्नो हालको स्थान प्रयोग गर्नुहोस्, वा नक्सामा थिचेर पिन राख्नुहोस्। ठेगाना पनि लेख्न सकिन्छ।",
   "report.searchPlaceholder": "ठाउँ वा चिनारी खोज्नुहोस्",
   "report.searchBtn": "खोज्नुहोस्",
   "report.searchNoResults": "कुनै ठाउँ भेटिएन। पिन सार्नुहोस् वा ठेगाना हातैले लेख्नुहोस्।",

@@ -13,9 +13,14 @@ export interface Keyword {
   severity: number;
 }
 
+export type Level = "high" | "medium" | "low";
+
 export interface Member {
   id: string;
   transcript: string;
+  original_transcript: string;
+  text_en: string;
+  level: Level;
   category: string;
   severity: number;
   matched: { word: string; severity: number }[];
@@ -39,8 +44,10 @@ export interface Group {
   category: string;
   severity: number;
   urgent: boolean;
+  level: Level;
   reporters: number;
   report_count: number;
+  deleted_count: number;
   multiplier: number;
   score: number;
   status: string;
@@ -75,6 +82,8 @@ export const getQueue = (token: string, closed: boolean) =>
   request<Queue>(`/officer/queue?closed=${closed}`, { token });
 export const unmerge = (token: string, id: string) => post(`/officer/reports/${id}/unmerge`, token);
 export const undoMove = (token: string, id: string) => post(`/officer/reports/${id}/undo`, token);
+export const deleteDuplicate = (token: string, id: string) =>
+  request(`/officer/reports/${id}`, { method: "DELETE", token });
 export const mergeGroups = (token: string, from: string, into: string) =>
   post(`/officer/groups/${from}/merge`, token, { target_group_id: into });
 export const setStatus = (token: string, group: string, status: string, note: string) =>
