@@ -211,13 +211,30 @@ ML models are downloaded automatically on first run. However, you can pre-downlo
 python scripts/download_models.py
 ```
 
-**Models downloaded:**
+**Models downloaded (1.3 GB total):**
 
 - **Speech-to-Text (650 MB):** DOAIxILPRL-KU/nepalienglish-codemix-model-small
 - **Translation (1.3 GB):** facebook/nllb-200-distilled-600M
 - **Embeddings (350 MB):** sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
 
-If you want to use a gated model (requires Hugging Face token), set `HF_TOKEN` in `.env`:
+**First Run Timing:**
+
+On first run (without pre-download), models download automatically:
+- **First HTTP request:** Takes 1–2 minutes while models download
+- **Subsequent requests:** Use cached models (~5–30 seconds for inference)
+- **Disk space needed:** ~2–3 GB in `~/.cache/huggingface/`
+
+**Pre-downloading to avoid delays:**
+
+```powershell
+python scripts/download_models.py
+```
+
+This saves models to cache so they don't download on first use. Skip this step if you have limited bandwidth.
+
+**Using a gated model (requires Hugging Face token):**
+
+If you want to use a gated model, set `HF_TOKEN` in `.env`:
 
 ```env
 HF_TOKEN=hf_YourTokenHere
@@ -270,18 +287,37 @@ Expected response:
 
 ---
 
-## Step 3: Set Up the Database (Supabase)
+## Step 3: Set Up the Database (Supabase) — Optional
 
 The backend can work in two modes:
 
-1. **Memory mode** (default): Data is kept in RAM and lost on restart. Good for quick testing.
-2. **Supabase mode**: Data is persisted in a database. Required for real development.
+1. **Memory mode** (default): Data is kept in RAM and lost on restart. **Fully functional for testing.** ✅
+2. **Supabase mode**: Data is persisted in a database. Use this for real development or if you need data to survive restarts.
 
-### Option A: Memory Mode (Quick Start)
+**Choose based on your needs:**
+- **Quick local testing?** → Skip this step (memory mode works fine)
+- **Need persistent data?** → Follow Option B below
+- **Want to try without signup?** → Skip this step
 
-If you just want to test locally without persistence, skip to Step 4. The backend will work fine with in-memory storage.
+### Option A: Memory Mode (Quick Start) ✅ RECOMMENDED FOR FIRST-TIME SETUP
 
-### Option B: Set Up Supabase (Recommended for Development)
+Leave `SUPABASE_URL` and `SUPABASE_SECRET_KEY` empty in `ai-worker/.env`. The backend will use in-memory storage automatically.
+
+**Features that work in memory mode:**
+- ✅ All complaint submission and tracking
+- ✅ Duplicate detection and merging
+- ✅ Officer dashboard and queue management
+- ✅ Keyword management
+- ✅ OTP authentication (mock mode)
+- ✅ All 27 unit tests
+- ✅ Background translation and processing
+
+**Limitation:**
+- ❌ Data is lost when you restart the backend
+
+**This is perfectly fine for development and testing.** No external signup required.
+
+### Option B: Set Up Supabase (For Persistent Data)
 
 #### 3.1: Create a Supabase Project
 
@@ -494,7 +530,7 @@ uvicorn main:app
 python -m unittest discover tests
 
 # Run a specific test
-python -m unittest tests.test_service.Base.test_submit_creates_new_group
+python -m unittest tests.test_service.Math.test_haversine_one_degree_of_latitude
 
 # Download ML models
 python scripts/download_models.py
@@ -630,7 +666,7 @@ Here's a typical development session:
 - **Read the architecture details:** See `FORMULAS.md` for the mathematical models behind duplicate detection, priority scoring, and complaint merging.
 - **Understand the AI pipeline:** Read `ai-worker/README.md` for details on the speech-to-text, embedding, and translation models.
 - **Explore the frontend:** Read `Frontend/readme.md` for design system details and accessibility notes.
-- **Set up remote deployment:** See `TUNNEL.md` for instructions on sharing your local backend with teammates via Cloudflare Tunnel.
+- **Set up remote deployment:** See [`TUNNEL.md`](../TUNNEL.md) for instructions on sharing your local backend with teammates via Cloudflare Tunnel.
 - **Configure real SMS authentication:** See `ai-worker/main.py` for the OTP implementation (currently in mock mode for testing).
 
 ---

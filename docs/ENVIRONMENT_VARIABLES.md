@@ -6,6 +6,8 @@ This document lists all environment variables used in JanAawaz, organized by ser
 
 **Location:** `ai-worker/.env`
 
+**Total environment variables:** 19 core backend variables
+
 ### Database & Storage
 
 | Variable | Required | Type | Purpose | Example |
@@ -231,6 +233,10 @@ CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "...").split(",")]
 
 **Category (Keywords):**
 - One of: `safety`, `electricity`, `water`, `road`, `sanitation`, `other`
+
+**OTP_MODE:**
+- `mock` — Use demo code (111111) for testing without SMS provider
+- Any other value — Requires real SMS provider implementation (not yet done)
 
 ## Common Issues
 

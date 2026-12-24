@@ -100,8 +100,11 @@ pip install -r requirements.txt
 | `transformers` | ≥5,<6 | Hugging Face model loading |
 | `sentence-transformers` | ≥3.0 | Multilingual embeddings |
 | `python-dotenv` | ≥1.0 | Environment variable loading |
-| `av` | <19 | Audio decoding |
+| `av` | <19 | Audio decoding (MP4, WebM, OGG) |
 | `httpx` | ≥0.27 | HTTP client |
+| `numpy` | — | Numerical computing |
+| `sentencepiece` | — | Tokenization |
+| `protobuf` | — | Protocol buffers |
 
 **Installation time:** 2–5 minutes (longer on first run due to PyTorch).
 
@@ -115,7 +118,7 @@ Copy the example file and edit it:
 cp .env.example .env
 ```
 
-**Core Configuration:**
+**Core Configuration (19 environment variables):**
 
 ```env
 # ═══════════════════════════════════════════════════════════════════
@@ -396,37 +399,39 @@ python -m unittest discover tests
 Expected output:
 
 ```
-Ran 20 tests in 0.023s
+Ran 27 tests in 0.322s
+
 OK
 ```
 
-**What's tested:**
+**What's tested (27 tests total):**
 
-- Haversine distance calculations (geo module)
-- Cosine similarity (scorer module)
-- Keyword classification (classifier module)
-- Duplicate merge rules
-- Priority scoring and crowd effects
-- Nepal boundary detection
-- OTP authentication flow
-- Complaint submission and state transitions
-- Keyword management (add, update, delete)
+- **Math (4 tests):** Haversine distance, cosine similarity, crowd multiplier, Nepal boundary
+- **Keywords (4 tests):** Classification, Devanagari word boundaries, urgency category priority, keyword rescoring
+- **Merging (6 tests):** Merge rules, unmerge operations, citizen choice, manual merge/undo, keeping anchor reports
+- **Ordering (2 tests):** Queue ordering by urgency/score/severity
+- **Reports (3 tests):** Nepali/mixed language support, background translation, complaint creation
+- **Duplicates (4 tests):** Duplicate detection, soft deletion, tracking, pending processing retries
+- **Lifecycle (4 tests):** Status transitions, role-based access, embedding failures, error handling
 
 ### Run a Specific Test
 
 ```bash
-python -m unittest tests.test_service.Base.test_submit_creates_new_group
+python -m unittest tests.test_service.Math.test_haversine_one_degree_of_latitude
 ```
 
 ### Test File Structure
 
 ```
 tests/
-└── test_service.py
-    ├── Math — Haversine, cosine, multiplier calculations
-    ├── Keywords — Keyword classification
-    ├── Base — Complaint submission and merging
-    └── Officer — Officer queue and operations
+└── test_service.py (260 lines)
+    ├── Math (4 tests)
+    ├── Keywords (4 tests)
+    ├── Merging (6 tests)
+    ├── Ordering (2 tests)
+    ├── Reports (3 tests)
+    ├── Duplicates (4 tests)
+    └── Lifecycle (4 tests)
 ```
 
 ## Supabase Integration
@@ -563,11 +568,59 @@ curl -X POST http://localhost:8000/auth/send-otp \
 
 Open **http://localhost:8000/docs** in your browser to test endpoints directly (Swagger UI).
 
-## Deployment
+## SMS OTP Integration Point
 
-For deployment instructions using Cloudflare Tunnel (share your local backend with teammates):
+**Current state:** OTP authentication is in mock mode (uses demo code `111111` for testing).
 
-See `ai-worker/start_tunnel.py` and the top-level `TUNNEL.md` (if it exists).
+**To integrate real SMS:**
+
+1. **Provider choice:** Twilio, AWS SNS, Firebase, or similar
+2. **Integration point:** `service.py:50-56` in the `send_otp()` method
+3. **Current code:**
+
+```python
+# ai-worker/service.py:50-56
+def send_otp(self, phone: str):
+    if not (phone.startswith("+9779") and len(phone) == 14 and phone[1:].isdigit()):
+        raise ServiceError(422, "Enter a 10-digit Nepali mobile number.")
+    if config.OTP_MODE != "mock":
+        raise ServiceError(503, "SMS sign-in is not set up yet.")
+    # MOCK: send a random code through an SMS provider here instead of DEMO_OTP.
+    self._otps[phone] = {"code": config.DEMO_OTP, "expires": self.now() + timedelta(minutes=5), "tries": 0}
+```
+
+**To implement real SMS:**
+
+Replace the mock code (after the `config.OTP_MODE != "mock"` check) with actual SMS provider calls:
+
+```python
+# Example with Twilio:
+from twilio.rest import Client
+
+client = Client(account_sid, auth_token)
+otp_code = secrets.randbelow(1_000_000)  # Random 6-digit code
+client.messages.create(
+    body=f"Your JanAawaz verification code is: {otp_code}",
+    from_=your_twilio_number,
+    to=phone
+)
+self._otps[phone] = {
+    "code": str(otp_code).zfill(6),
+    "expires": self.now() + timedelta(minutes=5),
+    "tries": 0
+}
+```
+
+**Tests still work in mock mode:** Set `config.OTP_MODE = "mock"` in `tests/test_service.py` (line 16).
+
+**Before production:** 
+- Choose SMS provider
+- Add provider credentials to `.env`
+- Update `send_otp()` implementation
+- Remove OTP_MODE check or change it to verify provider is configured
+- Test with real phone numbers
+
+
 
 ## Code Structure
 
