@@ -188,25 +188,6 @@ Refactored the officer dashboard into a clean, organized complaint-management in
 - `Frontend/src/app/officer/page.tsx` — Minor import cleanup
 
 ### Verification
-<<<<<<< HEAD
-- Unit tests, typecheck, production build (fonts stubbed), end-to-end run on local Postgres 16 + PostgREST, browser walkthrough.
-- Not tested: real AI models, a real Cloudflare tunnel, the hosted Supabase project.
-
-## 2026-12-25 — Auto-merge, explainable priority, more categories, keyword autocorrect
-
-- **Operator:** name not given
-- **Model:** Claude Sonnet 5.6
-
-### Changes
-- `categories.json` is now the rules file (25 categories + other). Added `core/rules.py`, `core/fuzzy.py`.
-- Automatic merge / review flag / new cluster; severity modifiers; new priority formula; `audit_logs`.
-- Migration `20261225000000_auto_merge_scoring.sql`. Officer UI, "merged" pill, GPS vs map pin.
-- Fixed: unmerging the first report of an issue did nothing.
-
-### Verification
-- Unit tests, typecheck, production build (fonts stubbed), all migrations on local Postgres 16.
-- Not tested: real AI models (thresholds need tuning), hosted Supabase, browser walkthrough.
-=======
 - `npm run typecheck`: ✅ Passed (no TypeScript errors)
 - `npm run build`: ✅ Passed (12 routes pre-rendered, no warnings or errors)
 - All existing backend functionality preserved
@@ -222,4 +203,18 @@ Refactored the officer dashboard into a clean, organized complaint-management in
 - Preserved existing Nepal emblem and branding
 - No gradients, glass effects, or unnecessary animations
 - Clear visual hierarchy for officer workflow
->>>>>>> 9ca42a897af7a9fac01e99f8459f04686fc2867e
+
+## 2026-12-25 — Auto-merge, explainable priority, more categories, keyword autocorrect
+
+- **Operator:** name not given
+- **Model:** Claude Sonnet 5.6
+
+### Changes
+- `categories.json` is now the rules file (25 categories + other). Added `core/rules.py`, `core/fuzzy.py`.
+- Automatic merge / review flag / new cluster; severity modifiers; new priority formula; `audit_logs`.
+- Migration `20261225000000_auto_merge_scoring.sql`. Officer UI, "merged" pill, GPS vs map pin.
+- Fixed: unmerging the first report of an issue did nothing.
+
+### Verification
+- Unit tests, typecheck, production build (fonts stubbed), all migrations on local Postgres 16.
+- Not tested: real AI models (thresholds need tuning), hosted Supabase, browser walkthrough.
