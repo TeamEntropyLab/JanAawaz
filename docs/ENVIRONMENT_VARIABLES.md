@@ -21,11 +21,6 @@ Never commit `.env` or `.env.local`.
 | `DEVICE` | No | `auto` | `auto`, `cpu`, or `cuda`. |
 | `OFFLINE_MODE` | No | `false` | `true` forbids model downloads; models must be pre-cached. |
 | `CORS_ORIGINS` | No | `http://localhost:3000` | Comma-separated browser origins. |
-| `CLUSTER_RADIUS_M` | No | `200` | Candidate distance limit. |
-| `SIMILARITY_THRESHOLD` | No | `0.72` | Candidate cosine similarity minimum. |
-| `CROWD_STEP` | No | `0.15` | Priority crowd multiplier step. |
-| `CROWD_MULTIPLIER_CAP` | No | `2.0` | Priority multiplier cap. |
-| `URGENT_SEVERITY` | No | `8` | Severity at/above this is high urgency. |
 | `DELAY_DAYS` | No | `7` | Public delayed figure threshold. |
 
 Constants not read from env: `MAX_AUDIO_BYTES` (15 MB), `MAX_AUDIO_SECONDS` (180),

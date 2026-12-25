@@ -176,7 +176,7 @@ cd Frontend && npm run typecheck && npm run build
 ## Key System Behavior
 
 - **OTP Authentication:** In `OTP_MODE=mock`, the fixed code `111111` works for every valid Nepali number (`^9[678]\d{8}$`, normalised to `+977...`), with no prior send-OTP call and no expiry. This is a demo mechanism, not production authentication.
-- **Duplicate Handling:** AI suggests duplicate candidates only. It never merges automatically. Officers confirm/reject merges and can undo. Each report keeps its own Research ID.
+- **Duplicate Handling:** Auto-merge at high scores, officer review in the gray zone, undo always. See `FORMULAS.md`.
 - **Audio Processing:** Audio is stored privately before transcription. Complaints survive AI failures and are retried in the background or with the officer "Retry pending AI work" button.
 - **Public Tracking:** Activity time uses `status_history.created_at`, never `complaints.updated_at`. Internal AI processing doesn't affect public "last updated" time.
 - **Fail Safe:** An empty `AI_WORKER_API_KEY` makes every route except `/health` return 503 (service not configured).

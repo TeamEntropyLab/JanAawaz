@@ -28,9 +28,9 @@ export function LocationPicker({ value, onChange, errors }: LocationPickerProps)
   const { t } = useI18n();
   const [geo, setGeo] = useState<"idle" | "locating" | "error" | "outside">("idle");
 
-  function setPin(lat: number, lng: number) {
+  function setPin(lat: number, lng: number, source: "gps" | "map_pin" = "map_pin") {
     setGeo("idle");
-    onChange({ ...value, lat, lng });
+    onChange({ ...value, lat, lng, source });
   }
 
   function useMyLocation() {
@@ -39,7 +39,7 @@ export function LocationPicker({ value, onChange, errors }: LocationPickerProps)
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         if (inNepal(coords.latitude, coords.longitude)) {
-          setPin(Number(coords.latitude.toFixed(6)), Number(coords.longitude.toFixed(6)));
+          setPin(Number(coords.latitude.toFixed(6)), Number(coords.longitude.toFixed(6)), "gps");
         } else setGeo("outside");
       },
       () => setGeo("error"),
@@ -57,7 +57,7 @@ export function LocationPicker({ value, onChange, errors }: LocationPickerProps)
         <div className="map-frame">
           <LeafletMap
             points={hasPin ? [{ id: "pin", lat: value.lat as number, lng: value.lng as number }] : []}
-            onPick={setPin}
+            onPick={(lat, lng) => setPin(lat, lng)}
             onOutside={() => setGeo("outside")}
           />
         </div>

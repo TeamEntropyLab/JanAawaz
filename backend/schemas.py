@@ -31,6 +31,7 @@ class Complaint(Draft):
     duplicate_choice: Optional[Literal["same", "different"]] = None
     duplicate_of: Optional[str] = Field(None, max_length=20)
     audio_key: Optional[str] = Field(None, max_length=120)
+    location_source: Literal["gps", "map_pin"] = "map_pin"
 
 
 class Merge(BaseModel):

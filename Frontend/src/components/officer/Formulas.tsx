@@ -14,15 +14,19 @@ export function Formulas({ token, onExpired }: { token: string; onExpired: () =>
   if (!p) return <p role="status">{error || "Loading…"}</p>;
 
   const rows: [string, string][] = [
-    ["Distance (haversine)", "a = sin²(Δφ/2) + cos φ1 · cos φ2 · sin²(Δλ/2);  d = 2 · 6371000 · asin(√a) metres"],
-    ["Text similarity (cosine)", "s = (A · B) / (‖A‖ · ‖B‖)"],
-    ["Merge rule", `same category AND d ≤ ${p.radius_m} m AND s ≥ ${p.similarity_threshold}, measured from the oldest report`],
-    ["Report severity", "highest severity of the matched keywords in the chosen category; 3 if none match"],
-    ["Issue severity", "S = highest report severity in the issue"],
-    ["Crowd multiplier", `m = min(${p.crowd_cap}, 1 + ${p.crowd_step} × (n − 1)), n = different people`],
-    ["Priority", "P = S × m"],
-    ["Urgent", `S ≥ ${p.urgent_severity}`],
-    ["Queue order", "urgent first, then P, then S, then n (all high to low), then oldest"],
+    ["Hard gates", "same category, open issue, inside the time window, inside the Kathmandu Valley, within the category radius"],
+    [
+      "Merge score",
+      `${p.weights.cosine} × cosine + ${p.weights.proximity} × (1 − distance / radius) + ${p.weights.keywords} × keyword Jaccard`,
+    ],
+    ["Action", `≥ ${p.auto_threshold} merge automatically; ≥ ${p.review_threshold} ask an officer; lower starts a new issue`],
+    ["Issue centre", `mean of report positions, GPS weighted ${p.location_weights.gps}, map pin ${p.location_weights.map_pin}`],
+    ["Severity", "clamp(category base + bonuses, 1, 10); an issue takes its most severe report"],
+    ["Crowd multiplier", `1 + ${p.crowd_factor} × ln(number of ${p.crowd_counts === "people" ? "people" : "reports"})`],
+    ["Staleness multiplier", `1 + min(hours open / ${p.staleness_hours}, ${p.staleness_cap})`],
+    ["Priority", "severity × crowd multiplier × staleness multiplier"],
+    ["Queue order", `urgent (severity ≥ ${p.urgent_severity}) first, then medium, then low; priority inside each`],
+    ["Category limits", p.categories.map((c) => `${c.label_en}: ${c.merge_radius_m} m, ${c.merge_window_hours} h`).join("; ")],
   ];
   return (
     <>

@@ -357,6 +357,7 @@ export async function submitComplaint(
         lng: payload.lng,
         duplicate_choice: payload.duplicateChoice,
         duplicate_of: payload.duplicateId,
+        location_source: payload.locationSource ?? "map_pin",
       },
       timeoutMs: 60000,
     }),

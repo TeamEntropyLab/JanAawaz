@@ -40,7 +40,8 @@ def get_service() -> Service:
         except StoreError as exc:
             raise ServiceError(503, "The database is not available. Try again.") from exc
         _service = Service(store, transcribe=asr_svc.transcribe, embed=embed_svc.embed,
-                           translate=translate_svc.to_english)
+                           translate=translate_svc.to_english,
+                           similar=embed_svc.most_similar)
     return _service
 
 
@@ -231,6 +232,16 @@ def merge_groups(group_id: str, body: Merge, _officer: None = Depends(_officer))
 @router.post("/officer/groups/{group_id}/status")
 def set_status(group_id: str, body: Status, _officer: None = Depends(_officer)):
     return get_service().set_status(group_id, body.status, body.note)
+
+
+@router.get("/officer/categories")
+def list_categories(_officer: None = Depends(_officer)):
+    return get_service().categories()
+
+
+@router.get("/officer/audit")
+def audit_logs(_officer: None = Depends(_officer)):
+    return get_service().audit_logs()
 
 
 @router.get("/officer/keywords")

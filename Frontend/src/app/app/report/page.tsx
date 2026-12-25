@@ -134,6 +134,7 @@ export default function ReportPage() {
         ward: location.ward.trim(),
         lat: location.lat,
         lng: location.lng,
+        locationSource: location.source ?? "map_pin",
         duplicateChoice: duplicateSelection?.choice ?? null,
         duplicateId: duplicateSelection?.id ?? null,
       });

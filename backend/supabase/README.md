@@ -12,6 +12,7 @@ Run in filename order and keep the existing filenames:
 2. `migrations/20261224000100_staff_roles.sql` — staff roles and officer permissions
 3. `migrations/20261224000200_ai_worker.sql` — grouping, urgency keywords, audit, delete-duplicate RPC
 4. `migrations/20261224000300_duplicate_review.sql` — duplicate candidates, `previous_link`, candidate RPCs, updated `ja_save_reports`
+5. `migrations/20261225000000_auto_merge_scoring.sql` — more categories and keywords, scoring columns, `audit_logs` (apply before deploying this backend)
 
 Migration 4 is additive and never auto-merges. It creates:
 - `complaints.previous_link` for exact undo

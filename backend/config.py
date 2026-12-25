@@ -18,12 +18,7 @@ def _bool(name: str, default: bool) -> bool:
 
 DATA_DIR = BASE_DIR / "data"
 
-# --- Candidate matching and scoring (see FORMULAS.md) ---
-CLUSTER_RADIUS_M = float(os.getenv("CLUSTER_RADIUS_M", "200"))
-SIMILARITY_THRESHOLD = float(os.getenv("SIMILARITY_THRESHOLD", "0.72"))
-CROWD_STEP = float(os.getenv("CROWD_STEP", "0.15"))
-CROWD_MULTIPLIER_CAP = float(os.getenv("CROWD_MULTIPLIER_CAP", "2.0"))
-URGENT_SEVERITY = int(os.getenv("URGENT_SEVERITY", "8"))  # severity >= this goes on top
+# --- Matching and scoring rules live in data/categories.json (see FORMULAS.md) ---
 DELAY_DAYS = int(os.getenv("DELAY_DAYS", "7"))            # public "delayed" figure
 
 # --- Models ---

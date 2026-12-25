@@ -45,10 +45,9 @@ Public tunnel: `python start_tunnel.py` (needs `cloudflared`; see section 13 in 
 - **OTP:** `OTP_MODE=mock` enables the fixed code `111111` for every valid Nepali number
   (`^9[678]\d{8}$`, normalised to `+977...`), with no prior send-OTP call and no expiry. This
   is a demo mechanism, not production authentication. `DEMO_OTP` was removed.
-- **Duplicates:** `submit()` never merges. It saves reports in their own group and stores
-  matching open issues as candidate rows in `duplicate_candidates` with similarity, distance,
-  and the citizen's same/different answer. Officers confirm or reject candidates; undo restores
-  the previous group and link and resets confirmed candidates.
+- **Duplicates:** `submit()` merges into the best cluster, flags the report for review, or keeps
+  it as a new cluster (`FORMULAS.md`). Officers merge or dismiss flagged matches; unmerge and undo
+  work on automatic merges too. Every move is written to `audit_logs`.
 - **Audio and AI failures:** `POST /complaints/transcribe` validates size and stores the
   recording privately in the `complaint-audio` bucket before ASR. ASR failure returns `200`
   with `pending_processing: true` and `audio_key`. Audio-only complaints can be submitted and
