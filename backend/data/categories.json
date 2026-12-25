@@ -12,8 +12,8 @@
     "proximity": 0.3,
     "keywords": 0.15
    },
-   "auto_threshold": 0.78,
-   "review_threshold": 0.62,
+   "auto_threshold": 0.65,
+    "review_threshold": 0.52,
    "location_weights": {
     "gps": 2.0,
     "map_pin": 1.0
