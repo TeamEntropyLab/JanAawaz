@@ -19,6 +19,10 @@ interface Props {
   onSelect?: (id: string) => void;
 }
 
+// Where the map opens. People can still pan and zoom out to the rest of Nepal.
+const START: L.LatLngTuple = [27.7, 85.34];
+const START_ZOOM = 11;
+
 const TILES = process.env.NEXT_PUBLIC_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 export default function LeafletMap({ points, onPick, onOutside, onSelect }: Props) {
@@ -32,8 +36,8 @@ export default function LeafletMap({ points, onPick, onOutside, onSelect }: Prop
     if (!box.current) return;
     const bounds = L.latLngBounds(NEPAL_BOUNDS);
     const m = L.map(box.current, { maxBounds: bounds, maxBoundsViscosity: 1 });
-    m.fitBounds(bounds);
     m.setMinZoom(m.getBoundsZoom(bounds));
+    m.setView(START, START_ZOOM);
     L.tileLayer(TILES, {
       bounds,
       maxZoom: 19,
