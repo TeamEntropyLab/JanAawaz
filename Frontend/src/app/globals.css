@@ -1237,8 +1237,7 @@ select.input {
   display: flex;
   align-items: center;
   gap: 24px;
-  max-width: 1200px;
-  margin: 0 auto;
+  width: 100%;
   padding: 12px 20px;
   min-height: 68px;
 }
@@ -2901,7 +2900,7 @@ a.report-row:hover {
   }
 
   .topbar-inner {
-    padding: 12px 32px;
+    padding: 12px 24px;
   }
 }
 
@@ -2958,7 +2957,7 @@ a.report-row:hover {
   }
 
   .topbar-inner {
-    padding: 12px 48px;
+    padding: 12px 24px;
   }
 }
 
@@ -3084,9 +3083,15 @@ a.report-row:hover {
 .map-frame .map-canvas, .queue-map .map-canvas { position: absolute; inset: 0; }
 .pin-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 10px 0 6px; }
 .officer { min-height: 100vh; }
-.officer-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
-.officer-tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px; font: inherit; font-weight: 600; cursor: pointer; }
-.officer-tab[aria-current="page"] { border-color: var(--teal); color: var(--teal-strong); }
+button.nav-link { border: 0; font-family: inherit; cursor: pointer; }
+button.nav-link:not([aria-current="page"]):not(:hover) { background: transparent; }
+/* the officer bar has no drawer, so its tabs stay visible on small screens */
+.officer .topbar-inner { flex-wrap: wrap; }
+.officer .topbar-nav { display: flex; }
+@media (max-width: 679px) { .officer .topbar-nav { order: 3; width: 100%; margin-left: 0; overflow-x: auto; } }
+/* keep Leaflet's layers under the sticky bar, and jumped-to issues clear of it */
+.map-frame .map-canvas, .queue-map .map-canvas { z-index: 0; }
+.officer .issue { scroll-margin-top: 84px; }
 .officer-main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .officer-login { max-width: 360px; width: 100%; margin: 48px auto; display: grid; gap: 12px; }
 .queue-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
@@ -3109,8 +3114,6 @@ a.report-row:hover {
 .issue-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .issue-actions label { display: grid; gap: 4px; flex: 1 1 200px; font-size: var(--text-sm); font-weight: 600; }
 .table-scroll { overflow-x: auto; }
-.officer-table { width: 100%; border-collapse: collapse; }
-.officer-table th, .officer-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
 .formulas > div { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .formulas dt { font-weight: 700; }
 .formulas dd { margin: 4px 0 0; }
