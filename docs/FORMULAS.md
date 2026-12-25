@@ -1,93 +1,65 @@
 # Formulas
 
-Values in brackets are defaults; change them in `backend/.env`. The officer console's
-Formulas tab shows the live values.
+Every tunable value is in `backend/data/categories.json` (restart the backend after editing).
+The officer console's Formulas tab shows the live values. Officers edit keywords in the console.
 
-## 1. Distance between two pins (haversine)
+## 1. Category and severity
 
-    a = sin²(Δφ/2) + cos φ1 · cos φ2 · sin²(Δλ/2)
+Keywords are matched in three steps:
 
-φ is latitude and λ longitude, both in radians.
+1. **Exact** (with common suffixes).
+2. **Spelling autocorrect:** vowel-length and doubled-letter folding, then 1 edit (2 for words of
+   9+ letters), same first letter, words of 5+ letters. `fuzzy.never_correct` blocks real words.
+3. **Similar meaning** (only if 1 and 2 find nothing): embedding cosine >= `semantic_threshold`.
+   This is a guess: severity is capped at the category base and the report is flagged for review.
 
-## 2. Text similarity (cosine, on 384-number MiniLM embeddings)
+Winning category: has an urgent keyword, then weight of matches (words per phrase; meaning
+guesses count half), then severity, exact matches, file order. No match: `other`.
 
-    s = (A · B) / (‖A‖ · ‖B‖)          s = 0 if either vector is all zeros
+    effective_severity = clamp(base_severity + sum(modifier_bonuses), 1, 10)
 
-## 3. Candidate discovery rule
+Bonuses are `strongest keyword severity - category base` (may be negative) plus context
+modifiers (injury, vulnerable people, immediate danger, long running).
 
-A new report R is proposed as a **duplicate candidate** of an open issue, compared with that
-issue's anchor K (its oldest report), when all hold:
+## 2. Hard gates (all must pass)
 
-    category(R) = category(K)
-    d(R, K) ≤ CLUSTER_RADIUS_M              [200 m]
-    s(R, K) ≥ SIMILARITY_THRESHOLD          [0.72]
+Same category; cluster not resolved/rejected; report within `merge_window_hours` of the cluster's
+first report; both points inside the Kathmandu Valley (27.57-27.82 N, 85.20-85.53 E); haversine
+distance <= `merge_radius_m`; both embeddings exist. Outside the valley nothing is merged or flagged.
 
-If several issues qualify: highest s, then smallest d, then issue id.
+## 3. Merge score
 
-**A match only creates a candidate.** It never merges reports. The candidate row stores
-`similarity_score`, `distance_m` and the citizen's same/different answer. Only an authorized
-officer can confirm a merge; the officer can reject a candidate, and a confirmed merge can be
-undone. Comparing with the anchor only stops a chain of reports stretching one issue across a
-city. Reports are always submitted in their own group with their own tracking ID.
+    merge_score = 0.55*cosine_sim + 0.30*(1 - distance_m/merge_radius_m) + 0.15*keyword_jaccard
 
-## 4. Report category and severity
+The cluster is represented by the normalised mean embedding and the weighted mean position
+(GPS 2.0, map pin 1.0) of its reports, derived from the members each time, so unmerge and undo
+stay correct. Jaccard compares keywords after mapping synonyms (pothole = khaldo).
 
-For each category c with at least one matched keyword:
+| Score | Action |
+| --- | --- |
+| >= 0.78 | Merge into the best cluster; audit entry with actor `auto_merge` |
+| 0.62 to < 0.78 | Keep separate, set `possible_duplicate_of`; officer merges or dismisses |
+| < 0.62 | New cluster |
 
-    sev(c) = highest severity of its matched keywords
+Exceptions that are flagged instead of merged: categories with `auto_merge: false`
+(harassment, corruption, other), and a citizen who answered "different".
 
-The winning category is the largest of the tuple
+## 4. Priority
 
-    ( sev(c) ≥ URGENT_SEVERITY, number of matches, sev(c), fixed order )
+    crowd_multiplier     = 1 + 0.35*ln(report_count)          (log1p(report_count - 1))
+    staleness_multiplier = 1 + min(hours_open/72, 0.25)       (caps at 18 hours)
+    priority_score       = round(effective_severity * crowd * staleness, 2)
 
-fixed order: safety, electricity, water, road, sanitation, other.
+A cluster takes the highest severity of its reports. `report_count` includes deleted duplicates.
+Set `priority.crowd_counts` to `"people"` to count each phone once.
 
-No match: category "other", severity 3, flagged for review.
+Queue order: high (severity >= 8), then medium (>= 5), then low; inside a level by priority,
+severity, report count, oldest. So volume never lifts a minor issue above an acute hazard.
 
-## 5. Issue priority
+`scoring_breakdown` is returned by `/officer/queue` and saved on each report when its cluster
+changes (the live queue value also reflects waiting time).
 
-    S = max severity of the reports in the issue
-    n = number of different people (one person reporting 5 times counts once)
-    m = min(CROWD_MULTIPLIER_CAP, 1 + CROWD_STEP · (n − 1))      [min(2.0, 1 + 0.15(n − 1))]
-    P = S · m                                                     (maximum 10 × 2 = 20)
+## 5. Other
 
-m is rounded to 4 decimals and P to 2.
-
-The issue starts as a single report. Its group grows only when an officer confirms a duplicate
-candidate merge. A repeat from the same phone number counts as a follow-up (same person, not a
-second supporter); a different phone number adds one supporter once merged.
-
-## 6. Queue order
-
-    urgency level: high if S ≥ URGENT_SEVERITY [8], medium if S ≥ 5, otherwise low
-
-Sort by: high, then medium, then low; inside a level P high to low, S high to low, n high to
-low, oldest anchor, issue id.
-
-This is why a live wire (9 × 1.0 = 9) sits above a theft reported by 8 people (7 × 2.0 = 14).
-
-## 7. Map centre of an issue
-
-    centre = (mean of latitudes, mean of longitudes)     (accurate enough within a few hundred metres)
-
-## 8. Inside Nepal
-
-Ray-casting point-in-polygon on a coarse outline, or within 8 km of its edge.
-
-## 9. Public figures
-
-    completed   = reports with status resolved
-    delayed     = open reports older than DELAY_DAYS     [7]
-    unaddressed = open reports DELAY_DAYS old or newer (includes ones being worked on)
-    total       = completed + delayed + unaddressed       (rejected are excluded)
-
-## 10. Public tracking time
-
-Public "last updated" time is the latest `status_history.created_at`. Internal row updates
-(translation, keyword rescoring, embeddings, AI processing, `complaints.updated_at`) don't
-change it.
-
-## 11. Deleted duplicates
-
-An officer may delete any report in an officially merged issue except the first. Its sender
-still counts in n (section 5), and its Research ID shows the first report's progress.
+Inside Nepal: coarse outline with 8 km tolerance. Public `delayed`: open longer than `DELAY_DAYS`.
+Public "last updated": latest `status_history.created_at`.

@@ -1,7 +1,8 @@
 """Business rules of JanAawaz. main.py handles HTTP; store.py handles storage.
 
-A report is never merged when it is submitted. AI only proposes duplicate
-candidates; an authorised officer confirms or rejects every merge.
+A processed report is merged automatically only when every hard gate passes and its
+merge score reaches the auto threshold. Gray-zone matches are flagged for an officer.
+Every move is written to audit_logs and can be undone. Rules: data/categories.json.
 """
 from __future__ import annotations
 
@@ -10,12 +11,13 @@ import hmac
 import logging
 import re
 import secrets
+import threading
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Optional
 
 import config
-from core import classifier, scorer
-from core.geo import in_nepal
+from core import classifier, rules, scorer
+from core.geo import haversine_m, in_nepal
 from core.normalize import clean_text
 from store import Report, StoreError, parse_time
 
@@ -26,7 +28,8 @@ AUDIO_KEY_RE = re.compile(r"^audio/[0-9a-f]{32}\.(webm|ogg|mp3|m4a|mp4|wav)$")
 MOCK_OTP = "111111"
 SESSION_HOURS = 12
 OPEN_STATUSES = ("submitted", "under_review", "in_progress")
-CLOSED_STATUSES = ("resolved", "rejected")
+CLOSED_STATUSES = scorer.CLOSED_STATUSES
+MERGED_LINKS = ("auto", "officer_merged")
 ALLOWED_STATUSES = ("under_review", "in_progress", "resolved", "rejected")
 ID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CONTENT_EXTENSIONS = {
@@ -68,6 +71,13 @@ def _display_status(report: Report) -> str:
     return report.status
 
 
+def _pill(report: Report, anchor: Report) -> str:
+    """Status shown on a pill. A merged report reads "merged" until work actually starts."""
+    if report.id == anchor.id or report.link not in MERGED_LINKS:
+        return _display_status(report)
+    return anchor.status if anchor.status in ("in_progress", *CLOSED_STATUSES) else "merged"
+
+
 def _place(report: Report) -> str:
     ward = f"Ward {report.ward}" if report.ward else ""
     parts = [p for p in (report.address.strip(), ward, report.municipality.strip()) if p]
@@ -79,8 +89,11 @@ class Service:
                  embed: Optional[Callable[[str], Optional[list[float]]]] = None,
                  translate: Optional[Callable[[str], str]] = None,
                  now: Optional[Callable[[], datetime]] = None,
-                 random: Optional[Callable[[int], str]] = None):
+                 random: Optional[Callable[[int], str]] = None,
+                 similar: Optional[Callable] = None):
         self.store = store
+        self._similar = similar  # semantic keyword fallback; None = spelling autocorrect only
+        self._merge_lock = threading.RLock()  # two simultaneous submits must see each other
         self._transcribe = transcribe or (lambda data: "")
         self._embed = embed or (lambda text: None)
         self._translate = translate or (lambda text: "")
@@ -155,55 +168,127 @@ class Service:
     def _keywords(self) -> list[dict]:
         return self.store.list_keywords()
 
-    def _classify(self, transcript: str) -> dict:
-        return classifier.classify(transcript, self._keywords())
+    def _classify(self, transcript: str, keywords: Optional[list[dict]] = None) -> dict:
+        keywords = self._keywords() if keywords is None else keywords
+        try:
+            return classifier.classify(transcript, keywords, self._similar)
+        except Exception as exc:  # the model is optional here; spelling rules still work
+            log.warning("Similar-meaning lookup unavailable: %s", exc)
+            return classifier.classify(transcript, keywords)
 
-    def _anchors(self) -> dict[str, Report]:
+    @staticmethod
+    def _apply(report: Report, info: dict) -> bool:
+        keys = ("category", "base_severity", "severity", "matched", "modifiers", "needs_review")
+        changed = any(getattr(report, k) != info[k] for k in keys)
+        for k in keys:
+            setattr(report, k, info[k])
+        return changed
+
+    def _groups(self) -> dict[str, list[Report]]:
         groups: dict[str, list[Report]] = {}
         for r in self.store.list_reports():
-            if r.status in CLOSED_STATUSES:
-                continue
             groups.setdefault(r.group_id, []).append(r)
-        return {group: min(members, key=lambda r: (r.created_at, r.id))
-                for group, members in groups.items()}
+        for members in groups.values():
+            members.sort(key=lambda r: (r.created_at, r.id))
+        return groups
 
     def _matches(self, report: Report) -> list[dict]:
-        """Duplicate candidates for a report, best similarity first. Never merges."""
+        """Clusters scoring at or above the review threshold, best first. Changes nothing."""
         matches = []
-        for group, anchor in self._anchors().items():
-            if group == report.group_id or anchor.id == report.id:
+        for group_id, members in self._groups().items():
+            if group_id == report.group_id or any(m.id == report.id for m in members):
                 continue
-            result = scorer.match_candidate(report, anchor)
-            if result is None:
-                continue
-            distance, similarity = result
-            matches.append({"id": anchor.id, "report": anchor,
-                            "distance_m": round(distance, 1),
-                            "similarity": round(similarity, 4)})
-        matches.sort(key=lambda m: (-m["similarity"], m["distance_m"], m["id"]))
+            breakdown = scorer.merge_score(report, scorer.build_cluster(members))
+            if breakdown and scorer.decide(breakdown["merge_score"], report.category) != "new":
+                matches.append({"id": members[0].id, "group_id": group_id, "report": members[0],
+                                "breakdown": breakdown})
+        matches.sort(key=lambda m: (-m["breakdown"]["merge_score"], m["breakdown"]["distance_m"], m["id"]))
         return matches
 
-    def _reason(self, match: dict) -> str:
-        metres = int(round(match["distance_m"]))
-        percent = round(match["similarity"] * 100)
+    def _reason(self, breakdown: dict) -> str:
+        metres = int(round(breakdown["distance_m"]))
+        percent = round(breakdown["cosine_sim"] * 100)
         return f"Same category, {metres} m away, {percent}% similar wording"
 
-    def _candidate_payload(self, report: Report, duplicate_of: Optional[str],
-                           duplicate_choice: Optional[str]) -> list[dict]:
-        matches = self._matches(report)
-        payload = [{
-            "id": m["id"], "similarity": m["similarity"], "distance_m": m["distance_m"],
-            "citizen_choice": duplicate_choice if duplicate_of == m["id"] else None,
-        } for m in matches]
+    def _audit(self, actor: str, action: str, report_id: str = "", cluster_id: str = "",
+               detail: Optional[dict] = None) -> None:
+        try:
+            self.store.add_audit_log({"at": _iso(self._now()), "actor": actor, "action": action,
+                                      "report_id": report_id, "cluster_id": cluster_id,
+                                      "detail": detail or {}})
+        except StoreError as exc:
+            log.error("Audit log write failed (%s %s %s): %s", actor, action, report_id, exc)
+
+    def _breakdown(self, members: list[Report], deleted_count: int = 0) -> dict:
+        members = sorted(members, key=lambda r: (r.created_at, r.id))
+        anchor = members[0]
+        end = self._public_updated(anchor) if anchor.status in CLOSED_STATUSES else self._now()
+        hours = (end - anchor.created_at).total_seconds() / 3600
+        count = len(members) + deleted_count
+        if rules.PRIORITY["crowd_counts"] == "people":
+            count = len({r.reporter_hash for r in members})
+        return scorer.scoring_breakdown(members, count, hours)
+
+    def _refresh(self, *group_ids: str) -> None:
+        """Recompute and persist the score breakdown of the clusters that changed."""
+        groups = self._groups()
+        deleted = self.store.list_deleted()
+        changed = []
+        for group_id in set(group_ids):
+            members = groups.get(group_id)
+            if not members:
+                continue
+            ids = {m.id for m in members}
+            breakdown = self._breakdown(members, sum(g.main_id in ids for g in deleted))
+            for r in members:
+                r.scoring_breakdown = breakdown
+                changed.append(r)
+        if changed:
+            self._save(changed)
+
+    def _auto_match(self, report: Report, duplicate_of: Optional[str],
+                    duplicate_choice: Optional[str]) -> None:
+        """Merge, flag or leave as a new cluster. Only ever runs on a report nobody has moved."""
+        alone = [r for r in self.store.list_reports() if r.group_id == report.group_id]
+        untouched = len(alone) == 1 and report.link == "new" and report.previous_group_id is None
+        matches = self._matches(report) if untouched else []
+        payload = [{"id": m["id"], "similarity": m["breakdown"]["cosine_sim"],
+                    "distance_m": m["breakdown"]["distance_m"],
+                    "citizen_choice": duplicate_choice if duplicate_of == m["id"] else None}
+                   for m in matches]
+        # the citizen's answer is kept as a signal even when the pair did not score
         if duplicate_of and duplicate_choice in ("same", "different") \
                 and not any(p["id"] == duplicate_of for p in payload):
             other = self.store.get_report(duplicate_of)
             if other and other.id != report.id:
-                distance = scorer.compare(report, other)[0]
-                payload.append({"id": other.id, "similarity": None,
-                                "distance_m": round(distance, 1),
+                distance = haversine_m(other.lat, other.lng, report.lat, report.lng)
+                payload.append({"id": other.id, "similarity": None, "distance_m": round(distance, 1),
                                 "citizen_choice": duplicate_choice})
-        return payload
+        if payload:
+            self.store.save_candidates(report.id, payload)
+        if not matches:
+            self._refresh(report.group_id)
+            return
+
+        best = matches[0]
+        detail = {**best["breakdown"], "citizen_choice": duplicate_choice}
+        action = scorer.decide(best["breakdown"]["merge_score"], report.category)
+        # a citizen who says "different" gets an officer's eyes instead of an automatic merge
+        if action == "merge" and duplicate_of == best["id"] and duplicate_choice == "different":
+            action = "review"
+        if action == "merge":
+            report.previous_group_id, report.previous_link = report.group_id, report.link
+            report.group_id, report.link = best["group_id"], "auto"
+            self._save([report])
+            self.store.decide_candidate(report.id, best["id"], "confirmed")
+            self._refresh(report.group_id)
+            self._audit("auto_merge", "merge", report.id, report.group_id, detail)
+        else:
+            report.possible_duplicate_of = best["group_id"]
+            report.duplicate_score = best["breakdown"]["merge_score"]
+            self._save([report])
+            self._refresh(report.group_id)
+            self._audit("auto_merge", "flag_for_review", report.id, best["group_id"], detail)
 
     def _store_audio_key(self, data: bytes, content_type: str) -> str:
         ct = (content_type or "").split(";")[0].strip().lower()
@@ -270,6 +355,8 @@ class Service:
         if not vector:
             return []
         info = self._classify(text)
+        if rules.category(info["category"]).get("private"):
+            return []  # never show one citizen another's sensitive report
         probe = Report(
             id="", reporter_hash="", transcript=text, original_transcript=text, lat=lat, lng=lng,
             address="", municipality="", ward="", embedding=vector, category=info["category"],
@@ -285,8 +372,8 @@ class Service:
                 "description": anchor.transcript[:160],
                 "status": _display_status(anchor),
                 "location": _place(anchor),
-                "similarity": match["similarity"],
-                "reason": self._reason(match),
+                "similarity": match["breakdown"]["cosine_sim"],
+                "reason": self._reason(match["breakdown"]),
             })
         return out
 
@@ -307,10 +394,7 @@ class Service:
             raise ServiceError(422, "Ward must be a number.")
 
         reporter = self._reporter(phone)
-        info = self._classify(transcript) if transcript else {
-            "category": "other", "severity": classifier.NO_MATCH_SEVERITY,
-            "matched": [], "needs_review": True,
-        }
+        info = self._classify(transcript)
         now = self._now()
         report = Report(
             id=self._new_id(), reporter_hash=reporter, transcript=transcript,
@@ -323,6 +407,8 @@ class Service:
             created_at=now, updated_at=now, group_id="",
             history=[{"status": "submitted", "at": _iso(now)}],
             audio_path=audio_key,
+            location_source=getattr(body, "location_source", "map_pin"),
+            base_severity=info["base_severity"], modifiers=info["modifiers"],
         )
         report.group_id = report.id
         # Save before any AI result, so the report and its Research ID survive failures.
@@ -359,11 +445,7 @@ class Service:
             report.processing_status = "pending_processing"
             self._save([report])
             return False
-        info = self._classify(text)
-        report.category = info["category"]
-        report.severity = info["severity"]
-        report.matched = info["matched"]
-        report.needs_review = info["needs_review"]
+        self._apply(report, self._classify(text))
         if report.embedding is None:
             try:
                 vector = self._embed(text)
@@ -376,23 +458,26 @@ class Service:
                 return False
             report.embedding = vector
         report.processing_status = "processed"
-        self._save([report])
-        payload = self._candidate_payload(report, duplicate_of, duplicate_choice)
-        if payload:
+        with self._merge_lock:
+            self._save([report])
             try:
-                self.store.save_candidates(report.id, payload)
-            except StoreError as exc:
-                log.warning("Could not save candidates for %s: %s", report.id, exc)
+                self._auto_match(report, duplicate_of, duplicate_choice)
+            except (StoreError, ServiceError) as exc:  # the report itself is already safe
+                log.warning("Could not match %s: %s", report.id, exc)
         return True
 
     def my_complaints(self, phone: str) -> list[dict]:
         reporter = self._reporter(phone)
         items = []
-        for r in sorted(self.store.list_reports(), key=lambda x: x.created_at, reverse=True):
+        reports = self.store.list_reports()
+        anchors: dict[str, Report] = {}
+        for r in sorted(reports, key=lambda x: (x.created_at, x.id)):
+            anchors.setdefault(r.group_id, r)
+        for r in sorted(reports, key=lambda x: x.created_at, reverse=True):
             if r.reporter_hash != reporter:
                 continue
             items.append({"id": r.id, "description": r.transcript, "location": _place(r),
-                          "status": _display_status(r), "created_at": _iso(r.created_at),
+                          "status": _pill(r, anchors[r.group_id]), "created_at": _iso(r.created_at),
                           "municipality": r.municipality, "ward": r.ward})
         for gone in self.store.list_deleted():
             if gone.reporter_hash != reporter:
@@ -403,6 +488,12 @@ class Service:
                           "created_at": _iso(gone.created_at)})
         items.sort(key=lambda x: x["created_at"], reverse=True)
         return items
+
+    def _anchor_of(self, report: Report) -> Report:
+        if report.link not in MERGED_LINKS:
+            return report
+        same = [r for r in self.store.list_reports() if r.group_id == report.group_id]
+        return min(same or [report], key=lambda r: (r.created_at, r.id))
 
     def track(self, report_id: str) -> dict:
         report = self.store.get_report(report_id)
@@ -418,7 +509,7 @@ class Service:
                     "location": _place(main), "created_at": _iso(gone.created_at),
                     "updated_at": _iso(updated), "history": main.history}
         updated = self._public_updated(report)
-        return {"id": report.id, "status": _display_status(report),
+        return {"id": report.id, "status": _pill(report, self._anchor_of(report)),
                 "location": _place(report), "created_at": _iso(report.created_at),
                 "updated_at": _iso(updated), "history": report.history}
 
@@ -450,11 +541,6 @@ class Service:
                 "updated_at": _iso(latest) if latest else None}
 
     # ------------------------------------------------------------------ officer queue
-    def _level(self, severity: int) -> str:
-        if severity >= config.URGENT_SEVERITY:
-            return "high"
-        return "medium" if severity >= 5 else "low"
-
     def queue(self, closed: bool = False) -> dict:
         reports = self.store.list_reports()
         groups: dict[str, list[Report]] = {}
@@ -483,19 +569,19 @@ class Service:
                 continue
             if not closed and all(s in CLOSED_STATUSES for s in group_statuses):
                 continue
-            severity = max(r.severity for r in members)
             reporters = {r.reporter_hash for r in members}
             gone_here = deleted_by_group.get(group_id, [])
             for gone in gone_here:
                 reporters.add(gone.reporter_hash)
             unique = len(reporters)
-            score = scorer.priority_score(severity, unique)
-            level = self._level(severity)
+            main_ids = {m.id for m in members}
+            breakdown = self._breakdown(members, sum(g.main_id in main_ids for g in deleted))
+            severity, score = breakdown["effective_severity"], breakdown["priority_score"]
+            level = scorer.level(severity)
             status = anchor.status
             places = [_place(r) for r in members]
-            # average centre
-            centroid = {"lat": round(sum(r.lat for r in members) / len(members), 6),
-                        "lng": round(sum(r.lng for r in members) / len(members), 6)}
+            cluster = scorer.build_cluster(members)
+            centroid = {"lat": round(cluster.lat, 6), "lng": round(cluster.lng, 6)}
             out_members = []
             for r in members:
                 rows = [c for c in candidates_by_complaint.get(r.id, [])
@@ -519,19 +605,20 @@ class Service:
                             "created_at": _iso(other.created_at),
                         },
                     })
-                if r.id == anchor.id:
-                    distance = 0.0
-                    similarity = 1.0
-                else:
-                    distance, similarity = scorer.compare(r, anchor)
-                    distance = round(distance, 1)
-                    similarity = round(similarity, 4) if similarity is not None else None
+                distance = round(haversine_m(cluster.lat, cluster.lng, r.lat, r.lng), 1)
+                similarity = None
+                if r.embedding and cluster.centroid_embedding:
+                    similarity = round(scorer.cosine(r.embedding, cluster.centroid_embedding), 4)
                 out_members.append({
                     "id": r.id, "transcript": r.transcript,
                     "original_transcript": r.original_transcript,
-                    "text_en": r.text_en, "level": self._level(r.severity),
+                    "text_en": r.text_en, "level": scorer.level(r.severity),
                     "category": r.category, "severity": r.severity, "matched": r.matched,
-                    "needs_review": r.needs_review, "status": _display_status(r),
+                    "needs_review": r.needs_review, "status": _pill(r, anchor),
+                    "merged": r.id != anchor.id and r.link in MERGED_LINKS,
+                    "location_source": r.location_source, "base_severity": r.base_severity,
+                    "modifiers": r.modifiers, "duplicate_score": r.duplicate_score,
+                    "possible_duplicate_of": r.possible_duplicate_of,
                     "processing_status": r.processing_status,
                     "has_audio": bool(r.audio_path),
                     "place": _place(r), "lat": r.lat, "lng": r.lng,
@@ -552,36 +639,34 @@ class Service:
                     gone_list.append(g)
             result.append({
                 "group_id": group_id, "rank": 0, "category": anchor.category,
-                "severity": severity, "urgent": severity >= config.URGENT_SEVERITY,
+                "severity": severity, "urgent": level == "high", "scoring_breakdown": breakdown,
                 "level": level, "reporters": unique, "report_count": len(members),
                 "deleted_count": len(gone_list),
-                "multiplier": scorer.crowd_multiplier(unique), "score": score,
+                "multiplier": breakdown["crowd_multiplier"], "score": score,
                 "status": status, "centroid": centroid, "place": places[0],
                 "headline": anchor.transcript[:90], "oldest_at": _iso(anchor.created_at),
                 "members": out_members,
                 "sort": (anchor.created_at, group_id),
             })
-        result.sort(key=lambda g: scorer.sort_key({
-            "level": g["level"], "score": g["score"], "severity": g["severity"],
-            "reporters": g["reporters"], "oldest_at": g["oldest_at"], "group_id": g["group_id"],
-        }))
+        result.sort(key=scorer.sort_key)
         for index, group in enumerate(result, start=1):
             group["rank"] = index
             group.pop("sort", None)
         return {
             "groups": result,
             "parameters": {
-                "radius_m": config.CLUSTER_RADIUS_M,
-                "similarity_threshold": config.SIMILARITY_THRESHOLD,
-                "crowd_step": config.CROWD_STEP,
-                "crowd_cap": config.CROWD_MULTIPLIER_CAP,
-                "urgent_severity": config.URGENT_SEVERITY,
-                "delay_days": config.DELAY_DAYS,
+                **rules.MERGE, **rules.PRIORITY, "delay_days": config.DELAY_DAYS,
+                "categories": self.categories(),
             },
             "generated_at": _iso(self._now()),
         }
 
     # ------------------------------------------------------------------ candidates
+    def _clear_flag(self, report: Report) -> None:
+        if report.possible_duplicate_of:
+            report.possible_duplicate_of = report.duplicate_score = None
+            self._save([report])
+
     def _find_candidate(self, complaint_id: str, candidate_id: str) -> dict:
         rows = self.store.list_candidates(complaint_id)
         row = next((c for c in rows if c["candidate_id"] == candidate_id), None)
@@ -598,6 +683,7 @@ class Service:
         if row["decision"] == "confirmed":
             raise ServiceError(409, "This candidate is already confirmed.")
         if report.group_id == other.group_id:
+            self._clear_flag(report)
             self.store.decide_candidate(complaint_id, candidate_id, "confirmed")
             return {"confirmed": True, "merged": 0}
         members = self.store.list_reports()
@@ -614,8 +700,14 @@ class Service:
             r.previous_link = r.link
             r.group_id = target_group
             r.link = "officer_merged"
+            r.possible_duplicate_of = r.duplicate_score = None
         self._save(moved)
+        self._clear_flag(report)
+        self._clear_flag(other)
         self.store.decide_candidate(complaint_id, candidate_id, "confirmed")
+        self._refresh(target_group)
+        self._audit("officer", "confirm_merge", complaint_id, target_group,
+                    {"candidate_id": candidate_id, "moved": [r.id for r in moved]})
         return {"confirmed": True, "merged": len(moved), "group_id": target_group}
 
     def reject_candidate(self, complaint_id: str, candidate_id: str) -> dict:
@@ -623,6 +715,11 @@ class Service:
         if row["decision"] == "confirmed":
             raise ServiceError(409, "Undo the confirmed merge before rejecting it.")
         self.store.decide_candidate(complaint_id, candidate_id, "rejected")
+        report, other = self.store.get_report(complaint_id), self.store.get_report(candidate_id)
+        if report and other and report.possible_duplicate_of == other.group_id:
+            self._clear_flag(report)
+        self._audit("officer", "reject_candidate", complaint_id, other.group_id if other else "",
+                    {"candidate_id": candidate_id})
         return {"rejected": True}
 
     # ------------------------------------------------------------------ moves
@@ -636,9 +733,13 @@ class Service:
         old_group = report.group_id
         report.previous_group_id = old_group
         report.previous_link = report.link
-        report.group_id = report.id
+        # the first report's id may BE the group id; it then needs a fresh one to leave
+        report.group_id = report.id if report.id != old_group else f"{report.id}-{secrets.token_hex(2)}"
         report.link = "officer_unmerged"
         self._save([report])
+        self.store.reset_confirmed_candidates(report.id)
+        self._refresh(old_group, report.group_id)
+        self._audit("officer", "unmerge", report.id, report.group_id, {"from": old_group})
         return {"unmerged": True, "group_id": report.group_id}
 
     def undo(self, report_id: str) -> dict:
@@ -647,12 +748,15 @@ class Service:
             raise ServiceError(404, "Report not found.")
         if report.previous_group_id is None:
             raise ServiceError(409, "There is nothing to undo for this report.")
+        old_group = report.group_id
         report.group_id = report.previous_group_id
         report.link = report.previous_link or "new"
         report.previous_group_id = None
         report.previous_link = None
         self._save([report])
         self.store.reset_confirmed_candidates(report.id)
+        self._refresh(old_group, report.group_id)
+        self._audit("officer", "undo", report.id, report.group_id, {"from": old_group})
         return {"undone": True, "group_id": report.group_id, "link": report.link}
 
     def merge_groups(self, group_id: str, target_group_id: str) -> dict:
@@ -668,7 +772,11 @@ class Service:
             r.previous_link = r.link
             r.group_id = target_group_id
             r.link = "officer_merged"
+            r.possible_duplicate_of = r.duplicate_score = None
         self._save(source)
+        self._refresh(target_group_id)
+        self._audit("officer", "merge_groups", "", target_group_id,
+                    {"from": group_id, "moved": [r.id for r in source]})
         return {"merged": len(source), "group_id": target_group_id}
 
     def delete_report(self, report_id: str) -> dict:
@@ -686,6 +794,8 @@ class Service:
             self.store.delete_report(report, anchor)
         except StoreError as exc:
             raise ServiceError(503, "The database is not available. Try again.") from exc
+        self._refresh(anchor.group_id)
+        self._audit("officer", "delete_duplicate", report_id, anchor.group_id)
         return {"deleted": True, "main_id": anchor.id}
 
     def set_status(self, group_id: str, status: str, note: str = "") -> dict:
@@ -706,6 +816,8 @@ class Service:
                 r.history.append(entry)
                 r.updated_at = now
         self._save(reports)
+        self._refresh(group_id)
+        self._audit("officer", "set_status", "", group_id, {"status": status})
         return {"updated": len(reports), "status": status}
 
     # ------------------------------------------------------------------ keywords
@@ -725,17 +837,19 @@ class Service:
         for r in self.store.list_reports():
             if r.status in CLOSED_STATUSES or not r.transcript:
                 continue
-            info = classifier.classify(r.transcript, keywords)
-            if (r.category, r.severity, r.matched, r.needs_review) != (
-                    info["category"], info["severity"], info["matched"], info["needs_review"]):
-                r.category = info["category"]
-                r.severity = info["severity"]
-                r.matched = info["matched"]
-                r.needs_review = info["needs_review"]
+            if self._apply(r, self._classify(r.transcript, keywords)):
                 changed.append(r)
         if changed:
             self._save(changed)
+            self._refresh(*(r.group_id for r in changed))
         return len(changed)
+
+    def categories(self) -> list[dict]:
+        return [{"id": name, **{k: v for k, v in spec.items() if k != "keywords"}}
+                for name, spec in rules.CATEGORY_RULES.items()]
+
+    def audit_logs(self) -> list[dict]:
+        return self.store.list_audit_logs()
 
     def list_keywords(self) -> list[dict]:
         return self.store.list_keywords()

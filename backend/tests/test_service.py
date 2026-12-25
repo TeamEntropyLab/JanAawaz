@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import config
+from core import rules
 from schemas import Complaint
 from service import Service, ServiceError, _display_status, normalize_phone
 from store import MemoryStore
@@ -26,11 +27,6 @@ class Base(unittest.TestCase):
             patch.object(config, "OTP_MODE", "mock"),
             patch.object(config, "API_KEY", "test-key"),
             patch.object(config, "OFFICER_PASSCODE", "officer-pass"),
-            patch.object(config, "CLUSTER_RADIUS_M", 200.0),
-            patch.object(config, "SIMILARITY_THRESHOLD", 0.72),
-            patch.object(config, "CROWD_STEP", 0.15),
-            patch.object(config, "CROWD_MULTIPLIER_CAP", 2.0),
-            patch.object(config, "URGENT_SEVERITY", 8),
             patch.object(config, "DELAY_DAYS", 7),
         ]
         for p in self.patches:
@@ -144,8 +140,18 @@ class OfficerAuthTests(Base):
         self.assertEqual(err.exception.status, 401)
 
 
-class SubmitAndCandidateTests(Base):
-    def test_submit_never_merges_and_saves_candidate(self):
+class ManualReviewBase(Base):
+    """Auto-merge switched off, so matches wait for an officer."""
+
+    def setUp(self):
+        super().setUp()
+        p = patch.dict(rules.MERGE, {"auto_threshold": 1.01})
+        p.start()
+        self.addCleanup(p.stop)
+
+
+class SubmitAndCandidateTests(ManualReviewBase):
+    def test_below_auto_threshold_only_saves_candidate(self):
         first = self.submit("pothole near the school")
         second = self.submit("pothole near school again")
         first_report = self.store.get_report(first["id"])
@@ -263,7 +269,7 @@ class SubmitAndCandidateTests(Base):
         self.assertEqual(self.service.duplicates("pothole", 27.7172, 85.3240), [])
 
 
-class CandidateDecisionTests(Base):
+class CandidateDecisionTests(ManualReviewBase):
     def two_reports(self):
         first = self.submit("pothole near the school")
         self.clock += timedelta(minutes=1)
@@ -382,7 +388,7 @@ class CandidateDecisionTests(Base):
         queue = self.service.queue()
         group = next(g for g in queue["groups"] if g["group_id"] == first)
         self.assertEqual(group["reporters"], 1)
-        self.assertEqual(group["multiplier"], 1.0)
+        self.assertEqual(group["multiplier"], 1.2426)
         self.assertEqual(group["report_count"], 2)
 
 
@@ -526,7 +532,7 @@ class QueueAndStatsTests(Base):
         levels = [g["level"] for g in queue["groups"]]
         self.assertEqual(levels[0], "high")
         self.assertEqual([g["rank"] for g in queue["groups"]], list(range(1, len(levels) + 1)))
-        self.assertEqual(queue["parameters"]["radius_m"], 200.0)
+        self.assertEqual(queue["parameters"]["auto_threshold"], 0.78)
 
     def test_status_filter_closed(self):
         submitted = self.submit()

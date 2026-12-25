@@ -3,10 +3,11 @@
 /* URGENCY KEYWORD EDITOR. Keyword storage lives in backend/store.py. */
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  CATEGORIES,
   deleteKeyword,
+  getCategories,
   getKeywords,
   saveKeyword,
+  type Category,
   type Keyword,
 } from "@/lib/officer-api";
 import { useOfficerCall } from "./useOfficerCall";
@@ -15,6 +16,7 @@ const EMPTY = { word: "", category: "safety", severity: 8 };
 
 export function KeywordEditor({ token, onExpired }: { token: string; onExpired: () => void }) {
   const [list, setList] = useState<Keyword[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [form, setForm] = useState<Omit<Keyword, "id">>(EMPTY);
   const [editing, setEditing] = useState<number>();
   const [removing, setRemoving] = useState<number>();
@@ -28,7 +30,8 @@ export function KeywordEditor({ token, onExpired }: { token: string; onExpired: 
   }, [call, token]);
   useEffect(() => {
     void load();
-  }, [load]);
+    void call(() => getCategories(token)).then((c) => c && setCategories(c));
+  }, [load, call, token]);
 
   function reset() {
     setForm(EMPTY);
@@ -58,7 +61,7 @@ export function KeywordEditor({ token, onExpired }: { token: string; onExpired: 
     <>
       <h1 className="page-title">Urgency keywords</h1>
       <p className="field-hint">
-        A report takes the highest severity among the keywords it contains. Saving re-scores open reports.
+        A report’s severity comes from its strongest keyword, plus context bonuses. Misspellings are matched automatically. Saving re-scores open reports.
       </p>
       <form className="issue-actions" onSubmit={save}>
         <label>
@@ -74,8 +77,10 @@ export function KeywordEditor({ token, onExpired }: { token: string; onExpired: 
         <label>
           Category
           <select className="input" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-            {CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label_en}
+              </option>
             ))}
           </select>
         </label>

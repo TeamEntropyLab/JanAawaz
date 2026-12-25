@@ -4,6 +4,7 @@ export type ComplaintStatus =
   | "submitted"
   | "pending_processing"
   | "under_review"
+  | "merged"
   | "in_progress"
   | "resolved"
   | "rejected";
@@ -73,6 +74,7 @@ export interface LocationValue {
   ward: string;
   lat: number | null;
   lng: number | null;
+  source?: "gps" | "map_pin";
 }
 
 export interface SubmitPayload {
@@ -87,4 +89,5 @@ export interface SubmitPayload {
   lng: number | null;
   duplicateChoice: "same" | "different" | null;
   duplicateId: string | null;
+  locationSource?: "gps" | "map_pin";
 }

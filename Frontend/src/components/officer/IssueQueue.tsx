@@ -16,9 +16,10 @@ import {
   type CandidateReview,
   type Group,
   type Member,
-  type Parameters,
   type Queue,
+  type ScoringBreakdown,
 } from "@/lib/officer-api";
+import { StatusPill } from "../StatusPill";
 import { useOfficerCall } from "./useOfficerCall";
 
 const LeafletMap = dynamic(() => import("../LeafletMap"), { ssr: false });
@@ -26,7 +27,7 @@ const STATUSES = ["under_review", "in_progress", "resolved", "rejected"];
 const words = (value: string) => value.replace(/_/g, " ");
 const LINKS: Record<string, string> = {
   new: "First report of this issue",
-  auto: "Legacy automatic link (review)",
+  auto: "Merged automatically",
   citizen: "Citizen marked same issue (not merged)",
   officer_merged: "Merged by officer",
   officer_unmerged: "Unmerged by officer",
@@ -36,6 +37,22 @@ const DECISIONS: Record<string, string> = {
   confirmed: "Merge confirmed by officer",
   rejected: "Candidate rejected by officer",
 };
+
+// A candidate still waiting on an officer. Merged pairs belong under "Merged reports".
+const isOpen = (c: CandidateReview) => !c.same_group && c.decision !== "confirmed";
+
+function Explanation({ b }: { b: ScoringBreakdown }) {
+  const bonuses = b.modifier_bonuses
+    .map((m) => ` ${m.bonus < 0 ? "−" : "+"} ${m.term} ${Math.abs(m.bonus)}`)
+    .join("");
+  return (
+    <div className="issue-math">
+      Severity: base {b.base_severity}
+      {bonuses} = {b.effective_severity}/10. Priority: {b.effective_severity} × {b.crowd_multiplier} (crowd,{" "}
+      {b.report_count}) × {b.staleness_multiplier} (waiting) = {b.priority_score}
+    </div>
+  );
+}
 
 export function IssueQueue({ token, onExpired }: { token: string; onExpired: () => void }) {
   const [queue, setQueue] = useState<Queue | null>(null);
@@ -71,7 +88,7 @@ export function IssueQueue({ token, onExpired }: { token: string; onExpired: () 
   const groupsWithPending = useMemo(() => groups.map(group => ({
     ...group,
     pendingCandidates: group.members.reduce((count, member) =>
-      count + member.candidates.filter(c => c.decision === "pending").length, 0
+      count + member.candidates.filter(c => isOpen(c) && c.decision === "pending").length, 0
     )
   })), [groups]);
 
@@ -102,7 +119,7 @@ export function IssueQueue({ token, onExpired }: { token: string; onExpired: () 
           if (a.level === "low" && b.level === "medium") return 1;
           if (b.score !== a.score) return b.score - a.score;
           if (b.severity !== a.severity) return b.severity - a.severity;
-          if (b.reporters !== a.reporters) return b.reporters - a.reporters;
+          if (b.report_count !== a.report_count) return b.report_count - a.report_count;
           return new Date(a.oldest_at).getTime() - new Date(b.oldest_at).getTime();
         });
         break;
@@ -149,7 +166,6 @@ export function IssueQueue({ token, onExpired }: { token: string; onExpired: () 
           isExpanded={expandedIssue === g.group_id}
           onToggle={() => toggleIssue(g.group_id)}
           others={filteredAndSortedGroups.filter((o) => o.group_id !== g.group_id)}
-          params={queue!.parameters}
           closed={closed}
           busy={busy}
           onUnmerge={(id) => act(() => unmerge(token, id))}
@@ -244,7 +260,6 @@ interface IssueProps {
   isExpanded: boolean;
   onToggle: () => void;
   others: Group[];
-  params: Parameters;
   closed: boolean;
   busy: boolean;
   onUnmerge: (id: string) => void;
@@ -257,7 +272,7 @@ interface IssueProps {
 }
 
 function Issue(props: IssueProps) {
-  const { group: g, params, busy, closed, isExpanded } = props;
+  const { group: g, busy, closed, isExpanded } = props;
   const [status, setNext] = useState("");
   const [note, setNote] = useState("");
   const [into, setInto] = useState("");
@@ -267,7 +282,7 @@ function Issue(props: IssueProps) {
 
   // Calculate pending candidates for this group (should match parent calculation)
   const pendingCandidates = g.members.reduce((count, member) =>
-    count + member.candidates.filter(c => c.decision === "pending").length, 0
+    count + member.candidates.filter(c => isOpen(c) && c.decision === "pending").length, 0
   );
 
   const anchorReport = g.members.find(m => m.is_anchor) || g.members[0];
@@ -352,9 +367,7 @@ function Issue(props: IssueProps) {
                 <span className="overview-value">{g.reporters}</span>
               </div>
             </div>
-            <div className="issue-math">
-              Priority: {g.severity} (severity) × {g.multiplier} (crowd multiplier) = {g.score}
-            </div>
+            <Explanation b={g.scoring_breakdown} />
           </section>
 
           {/* Original Report Details */}
@@ -411,10 +424,22 @@ function Issue(props: IssueProps) {
                 <span className="detail-label">Matched Keywords:</span>
                 <span className="detail-value">
                   {anchorReport.matched.length
-                    ? anchorReport.matched.map((k) => k.word).join(", ")
+                    ? anchorReport.matched
+                        .map((k) => (k.original ? `${k.word} (read from “${k.original}”, ${k.via})` : k.word))
+                        .join(", ")
                     : "No keyword matched, please review"}
                 </span>
               </div>
+              <div className="detail-row">
+                <span className="detail-label">Location source:</span>
+                <span className="detail-value">{anchorReport.location_source === "gps" ? "GPS" : "Map pin"}</span>
+              </div>
+              {anchorReport.duplicate_score !== null && (
+                <div className="detail-row">
+                  <span className="detail-label">Flagged for review:</span>
+                  <span className="detail-value">Merge score {anchorReport.duplicate_score}</span>
+                </div>
+              )}
               {anchorReport.processing_status !== "processed" && (
                 <div className="detail-row">
                   <span className="detail-label">AI Processing:</span>
@@ -428,18 +453,30 @@ function Issue(props: IssueProps) {
                 </div>
               )}
             </div>
+            {anchorReport.can_undo && (
+              <div className="candidate-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={busy}
+                  onClick={() => props.onUndo(anchorReport.id)}
+                >
+                  Undo last move
+                </button>
+              </div>
+            )}
           </section>
 
           {/* Duplicate Candidates */}
-          {g.members.some(m => m.candidates.length > 0) && (
+          {g.members.some(m => m.candidates.some(isOpen)) && (
             <section className="issue-section">
-              <h4 className="issue-section-title">Duplicate Candidates</h4>
+              <h4 className="issue-section-title">Possible duplicate candidates</h4>
               <p className="field-hint">
-                AI suggestions and citizen answers are signals only. Only an officer can confirm a merge.
+                These were not merged automatically. Merge or dismiss each one.
               </p>
               {g.members.map((member) => (
                 <div key={member.id}>
-                  {member.candidates.map((c: CandidateReview) => (
+                  {member.candidates.filter(isOpen).map((c: CandidateReview) => (
                     <div key={c.id} className="candidate-item">
                       <div className="candidate-header">
                         <span className="candidate-id mono-id">{c.id}</span>
@@ -469,7 +506,7 @@ function Issue(props: IssueProps) {
                             disabled={busy}
                             onClick={() => props.onConfirmCandidate(member.id, c.id)}
                           >
-                            Confirm merge
+                            Merge
                           </button>
                           <button
                             type="button"
@@ -477,7 +514,7 @@ function Issue(props: IssueProps) {
                             disabled={busy}
                             onClick={() => props.onRejectCandidate(member.id, c.id)}
                           >
-                            Reject candidate
+                            Dismiss
                           </button>
                         </div>
                       )}
@@ -508,6 +545,7 @@ function Issue(props: IssueProps) {
                       <div className="merged-report-header">
                         <span className="merged-report-id mono-id">{member.id}</span>
                         <span className="level" data-level={member.level}>{member.level}</span>
+                        {member.merged && <StatusPill status="merged" />}
                         {member.processing_status !== "processed" && (
                           <span className="status-pill status-progress" title="AI processing state">
                             AI: {words(member.processing_status)}
@@ -520,9 +558,7 @@ function Issue(props: IssueProps) {
                         <p className="merged-report-meta">{member.place}</p>
                         <p className="field-hint">
                           {LINKS[member.link] ?? member.link}
-                          {`. ${member.distance_m} m from first report (limit ${params.radius_m}), similarity ${
-                            member.similarity ?? "not available"
-                          } (minimum ${params.similarity_threshold})`}
+                          {`. ${member.distance_m} m from the issue centre, similarity ${member.similarity ?? "not available"}`}
                         </p>
                       </div>
                       <div className="merged-report-actions">

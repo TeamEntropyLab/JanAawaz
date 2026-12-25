@@ -109,6 +109,7 @@ export const en = {
   "status.submitted": "Submitted",
   "status.pending_processing": "Processing pending",
   "status.under_review": "Under review",
+  "status.merged": "Merged",
   "status.in_progress": "In progress",
   "status.resolved": "Resolved",
   "status.rejected": "Rejected",
@@ -376,6 +377,7 @@ const ne: Record<TranslationKey, string> = {
   "status.submitted": "पेश गरिएको",
   "status.pending_processing": "प्रशोधन बाँकी",
   "status.under_review": "समीक्षामा",
+  "status.merged": "गाभिएको",
   "status.in_progress": "कार्यान्वयनमा",
   "status.resolved": "समाधान भएको",
   "status.rejected": "अस्वीकृत",
@@ -558,6 +560,8 @@ export function statusKey(status: string): TranslationKey {
       return "status.submitted";
     case "pending_processing":
       return "status.pending_processing";
+    case "merged":
+      return "status.merged";
     case "under_review":
       return "status.under_review";
     case "in_progress":

@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 import config
 import main
+from core import rules
 from service import Service
 from store import MemoryStore
 
@@ -19,10 +20,10 @@ class AppTests(unittest.TestCase):
             patch.object(config, "API_KEY", KEY),
             patch.object(config, "OTP_MODE", "mock"),
             patch.object(config, "OFFICER_PASSCODE", "officer-pass"),
-            patch.object(config, "CLUSTER_RADIUS_M", 200.0),
-            patch.object(config, "SIMILARITY_THRESHOLD", 0.72),
             patch.object(config, "MAX_AUDIO_BYTES", 1024),
         ]
+        # manual review flow: keep matches in the gray zone
+        self.patches.append(patch.dict(rules.MERGE, {"auto_threshold": 1.01}))
         for p in self.patches:
             p.start()
         self.transcribe = lambda data: "pothole on road"

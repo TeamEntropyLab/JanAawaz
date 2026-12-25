@@ -57,7 +57,7 @@ private `complaint-audio` bucket, save the complaint with `processing_status`
 - Default statuses (adjustable): Submitted, Under review, In progress, Resolved, Rejected. AI `processing_status` is separate.
 
 ## Duplicates
-- AI only proposes duplicate **candidates** when category, distance and similarity all pass (`FORMULAS.md`). It never merges.
+- Reports are merged automatically only when all hard gates pass and `merge_score >= 0.78`; 0.62-0.78 is flagged for an officer (`FORMULAS.md`). Sensitive categories are never auto-merged. Every move is audited and reversible.
 - The candidate, its similarity/distance and the citizen's same/different answer are saved to `duplicate_candidates`. The citizen answer is only a signal for officers.
 - Only an authenticated officer can confirm a merge; an officer can reject a candidate and undo a confirmed merge. Rejecting or citizen confirmation merges nothing.
 - Reports are never blocked from submission. Each report keeps its own tracking ID and original transcript even when merged; the merged report links to the old main issue.

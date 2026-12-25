@@ -203,3 +203,18 @@ Refactored the officer dashboard into a clean, organized complaint-management in
 - Preserved existing Nepal emblem and branding
 - No gradients, glass effects, or unnecessary animations
 - Clear visual hierarchy for officer workflow
+
+## 2026-12-25 — Auto-merge, explainable priority, more categories, keyword autocorrect
+
+- **Operator:** name not given
+- **Model:** Claude Sonnet 5.6
+
+### Changes
+- `categories.json` is now the rules file (25 categories + other). Added `core/rules.py`, `core/fuzzy.py`.
+- Automatic merge / review flag / new cluster; severity modifiers; new priority formula; `audit_logs`.
+- Migration `20261225000000_auto_merge_scoring.sql`. Officer UI, "merged" pill, GPS vs map pin.
+- Fixed: unmerging the first report of an issue did nothing.
+
+### Verification
+- Unit tests, typecheck, production build (fonts stubbed), all migrations on local Postgres 16.
+- Not tested: real AI models (thresholds need tuning), hosted Supabase, browser walkthrough.

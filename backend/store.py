@@ -47,6 +47,12 @@ class Report:
     declined_group: str = ""  # issue the citizen said is NOT the same
     note: str = ""  # public note waiting to be saved with the next status change
     audio_path: str = ""  # path inside the private storage bucket
+    location_source: str = "map_pin"  # gps | map_pin
+    base_severity: int = 3
+    modifiers: list[dict] = field(default_factory=list)  # bonuses that add up to severity
+    possible_duplicate_of: Optional[str] = None  # cluster (group) id awaiting officer review
+    duplicate_score: Optional[float] = None
+    scoring_breakdown: dict = field(default_factory=dict)
 
     @property
     def pending_processing(self) -> bool:
@@ -74,7 +80,7 @@ class StoreError(Exception):
 def seed_rows() -> list[dict]:
     with open(config.DATA_DIR / "categories.json", encoding="utf-8") as f:
         return [{"word": word, "category": category, "severity": severity}
-                for category, spec in json.load(f).items()
+                for category, spec in json.load(f)["categories"].items()
                 for word, severity in spec["keywords"].items()]
 
 
@@ -90,6 +96,7 @@ class MemoryStore:
         self._deleted: dict[str, Deleted] = {}
         self._keywords: dict[int, dict] = {}
         self._audit: list[dict] = []
+        self._audit_logs: list[dict] = []
         self._candidates: dict[tuple[str, str], dict] = {}
         self._audio: dict[str, bytes] = {}
         self._ids = itertools.count(1)
@@ -119,6 +126,12 @@ class MemoryStore:
 
     def add_audit(self, entry: dict) -> None:
         self._audit.append(entry)
+
+    def add_audit_log(self, entry: dict) -> None:
+        self._audit_logs.append(entry)
+
+    def list_audit_logs(self, limit: int = 200) -> list[dict]:
+        return list(reversed(self._audit_logs))[:limit]
 
     # ------------------------------------------------------------ reports
     def add_report(self, report: Report) -> None:
@@ -222,6 +235,7 @@ PAGE = 500  # Supabase returns at most 1000 rows per request
 COLUMNS = ("tracking_id,citizen_id,edited_transcript,original_transcript,latitude,longitude,address,"
            "municipality,ward,embedding,category,severity,matched,needs_review,status,processing_status,"
            "created_at,group_id,previous_group_id,previous_link,declined_group,link_type,text_en,audio_path,"
+           "location_source,base_severity,modifiers,possible_duplicate_of,duplicate_score,scoring_breakdown,"
            "status_history(status,public_note,created_at)")
 
 
@@ -257,6 +271,10 @@ def to_report(row: dict) -> Report:
         previous_link=row.get("previous_link"), link=row.get("link_type") or "new",
         history=history, text_en=row.get("text_en") or "", declined_group=row.get("declined_group") or "",
         audio_path=row.get("audio_path") or "",
+        location_source=row.get("location_source") or "map_pin",
+        base_severity=row.get("base_severity") or row.get("severity") or 3,
+        modifiers=row.get("modifiers") or [], possible_duplicate_of=row.get("possible_duplicate_of"),
+        duplicate_score=row.get("duplicate_score"), scoring_breakdown=row.get("scoring_breakdown") or {},
     )
 
 
@@ -270,6 +288,9 @@ def to_row(r: Report) -> dict:
         "link_type": r.link, "category": r.category, "severity": r.severity, "matched": r.matched,
         "needs_review": r.needs_review, "text_en": r.text_en, "embedding": r.embedding,
         "edited_transcript": r.transcript, "original_transcript": r.original_transcript or None,
+        "location_source": r.location_source, "base_severity": r.base_severity, "modifiers": r.modifiers,
+        "possible_duplicate_of": r.possible_duplicate_of, "duplicate_score": r.duplicate_score,
+        "scoring_breakdown": r.scoring_breakdown,
     }
 
 
@@ -351,6 +372,13 @@ class SupabaseStore:
     def add_audit(self, entry: dict) -> None:
         detail = {k: v for k, v in entry.items() if k not in ("at", "action")}
         self._call("POST", "keyword_audit", body={"at": entry["at"], "action": entry["action"], "detail": detail})
+
+    def add_audit_log(self, entry: dict) -> None:
+        self._call("POST", "audit_logs", body=entry)
+
+    def list_audit_logs(self, limit: int = 200) -> list[dict]:
+        return self._call("GET", "audit_logs", {"select": "at,actor,action,report_id,cluster_id,detail",
+                                                "order": "id.desc", "limit": limit}) or []
 
     # ------------------------------------------------------------ reports
     def _reports(self, extra: dict) -> list[Report]:

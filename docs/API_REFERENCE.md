@@ -56,7 +56,7 @@ Read-only. Returns up to 3 candidate suggestions:
 {"candidates": [{"id": "JA-ABC123", "description": "short snippet", "status": "submitted",
   "location": "...", "similarity": 0.8234, "reason": "Same category, 150 m away, 82% similar wording"}]}
 ```
-Candidates use the category + distance + similarity rule in `FORMULAS.md`. This never merges or
+Candidates use the hard gates and merge score in `FORMULAS.md`. This preview never merges or
 stores anything.
 
 ### POST /complaints
@@ -169,3 +169,10 @@ Changes rescore open reports and return `rescored`.
 {"detail": "Human-readable message"}
 ```
 Common codes: 400, 401, 403, 404, 409, 413, 422, 429, 503.
+
+## Added officer routes
+
+- `GET /officer/categories`: category rules from `data/categories.json`.
+- `GET /officer/audit`: latest 200 `audit_logs` entries.
+
+`POST /complaints` accepts `location_source` (`gps` or `map_pin`, default `map_pin`).

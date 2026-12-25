@@ -3,7 +3,26 @@
  */
 import { request } from "./api";
 
-export const CATEGORIES = ["safety", "electricity", "water", "road", "sanitation", "other"];
+export interface Category {
+  id: string;
+  label_en: string;
+  base_severity: number;
+  merge_radius_m: number;
+  merge_window_hours: number;
+  auto_merge?: boolean;
+}
+
+export interface ScoringBreakdown {
+  base_severity: number;
+  modifier_bonuses: { name: string; label: string; term: string; bonus: number }[];
+  modifiers_triggered: string[];
+  matched_terms: string[];
+  effective_severity: number;
+  report_count: number;
+  crowd_multiplier: number;
+  staleness_multiplier: number;
+  priority_score: number;
+}
 
 export interface Keyword {
   id: number;
@@ -38,7 +57,11 @@ export interface Member {
   level: Level;
   category: string;
   severity: number;
-  matched: { word: string; severity: number }[];
+  matched: { word: string; severity: number; via?: "exact" | "spelling" | "meaning"; original?: string }[];
+  merged: boolean;
+  location_source: "gps" | "map_pin";
+  possible_duplicate_of: string | null;
+  duplicate_score: number | null;
   needs_review: boolean;
   status: string;
   processing_status: string;
@@ -68,6 +91,7 @@ export interface Group {
   deleted_count: number;
   multiplier: number;
   score: number;
+  scoring_breakdown: ScoringBreakdown;
   status: string;
   centroid: { lat: number; lng: number };
   place: string;
@@ -77,12 +101,18 @@ export interface Group {
 }
 
 export interface Parameters {
-  radius_m: number;
-  similarity_threshold: number;
-  crowd_step: number;
-  crowd_cap: number;
+  weights: { cosine: number; proximity: number; keywords: number };
+  auto_threshold: number;
+  review_threshold: number;
+  location_weights: { gps: number; map_pin: number };
+  crowd_factor: number;
+  staleness_hours: number;
+  staleness_cap: number;
+  crowd_counts: "reports" | "people";
   urgent_severity: number;
+  medium_severity: number;
   delay_days: number;
+  categories: Category[];
 }
 
 export interface Queue {
@@ -112,6 +142,7 @@ export const mergeGroups = (token: string, from: string, into: string) =>
 export const setStatus = (token: string, group: string, status: string, note: string) =>
   post(`/officer/groups/${group}/status`, token, { status, note });
 
+export const getCategories = (token: string) => request<Category[]>("/officer/categories", { token });
 export const getKeywords = (token: string) => request<Keyword[]>("/officer/keywords", { token });
 export const saveKeyword = (token: string, k: Omit<Keyword, "id">, id?: number) =>
   request<{ rescored: number }>(id ? `/officer/keywords/${id}` : "/officer/keywords", {
