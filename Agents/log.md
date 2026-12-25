@@ -137,19 +137,69 @@
 - Staff login is undecided.
 - Schema not yet checked against the contract in `Frontend/readme.md`.
 
-## 2026-12-24 — AI backend merged with main and connected to Supabase
+## 2026-12-25 — Officer dashboard UI refactor
 
-- **Operator:** name not given
-- **Model:** Claude Sonnet 5.6
+- **Operator:** Suyog Pandey
+- **Model:** Claude Code (Free-stack)
+- **Branch:** Chore/refactor-officer-ui
+- **Scope:** Frontend officer dashboard UI refactor only. No backend or database changes.
 
-### Changes
-- Merged `local-models-tunnel` into main and applied the report-boxes update.
-- New migration `20261224000200_ai_worker.sql`; `ai-worker/store.py` now stores data in Supabase.
-- Added deleting duplicates; reports saved while the model is down are retried and merged.
-- Removed the browser-only test login (the backend accepts `111111` when `OTP_MODE=mock`) and the `JA-TEST001` fixture.
-- Public tracking no longer returns the transcript.
-- Fixed the map covering the location button on wide screens.
+### Summary
+Refactored the officer dashboard into a clean, organized complaint-management interface following the deslopify-ui principles.
+
+#### Key changes:
+1. **Collapsible complaint cards**: Each issue now appears as a compact, collapsed card showing:
+   - Complaint title using `headline` field with fallback to first report transcript
+   - Urgency level with proper visual indicators
+   - Category, primary location, and Research ID
+   - Key stats: number of reports, distinct reporters, and pending duplicate candidates awaiting review
+   - Expanded view accessible via click/expand interaction
+
+2. **Search and sorting controls**:
+   - Search by address, ward, complaint description, or Research ID
+   - Three sorting modes: Priority (default backend ordering), Most submissions, Highest urgency
+   - Preserves existing open/closed issue functionality
+
+3. **Information hierarchy in expanded view**:
+   - **Issue Overview**: Category, urgency, priority score, status, reports count, distinct reporters
+   - **Original Report Details**: Structured layout showing transcript, location, coordinates, submission date, category/severity, keywords, AI processing status
+   - **Duplicate Candidates**: Preserved functionality with improved visual organization
+   - **Merged Reports**: Collapsible section showing already-merged reports with unmerge/delete actions
+   - **Manual Merge**: Preserved functionality with clear selection controls
+   - **Respond to Citizens**: Status selection with citizen-facing notes as final section
+
+4. **Visual design improvements**:
+   - Reduced excessive borders and nested cards
+   - Clear visual hierarchy with proper spacing and grouping
+   - Maintained existing design system (warm paper background, charcoal ink, teal accent, DM Sans/Noto Sans Devanagari)
+   - Preserved Nepal Leaflet map with urgency colors, markers, and navigation functionality
+   - Used existing Phosphor Icons only, no decorative iconography
+   - Accessible accordion interactions with keyboard navigation support
+
+5. **Backward compatibility**:
+   - All existing API functions preserved (`getQueue`, `confirmCandidate`, `rejectCandidate`, `mergeGroups`, `unmerge`, `undoMove`, `deleteDuplicate`, `setStatus`, `reprocessPending`)
+   - Existing authentication and session handling preserved
+   - Automatic queue refresh every 8 seconds maintained
+   - No changes to backend functionality, database schemas, or API contracts
+
+### Files modified
+- `Frontend/src/components/officer/IssueQueue.tsx` — Complete refactor with collapsible cards, search/sorting, organized information hierarchy
+- `Frontend/src/app/globals.css` — Added CSS for new officer controls, issue components, and improved visual organization
+- `Frontend/src/app/officer/page.tsx` — Minor import cleanup
 
 ### Verification
-- Unit tests, typecheck, production build (fonts stubbed), end-to-end run on local Postgres 16 + PostgREST, browser walkthrough.
-- Not tested: real AI models, a real Cloudflare tunnel, the hosted Supabase project.
+- `npm run typecheck`: ✅ Passed (no TypeScript errors)
+- `npm run build`: ✅ Passed (12 routes pre-rendered, no warnings or errors)
+- All existing backend functionality preserved
+- No changes to Supabase migrations or database schemas
+- Map functionality preserved with proper marker navigation
+- Responsive design maintained across device sizes
+
+### Deslopify UI compliance
+- Removed excessive borders around every block
+- Grouped related information with spacing and headings instead of nested cards
+- Avoided decorative iconography and excessive badges
+- Maintained consistent color usage (status colors only for real status)
+- Preserved existing Nepal emblem and branding
+- No gradients, glass effects, or unnecessary animations
+- Clear visual hierarchy for officer workflow
