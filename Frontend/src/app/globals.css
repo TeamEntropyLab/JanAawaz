@@ -3663,3 +3663,229 @@ a.report-row:hover {
 .report-grid > .wide { grid-column: 1 / -1; }
 .report-grid dt { font-size: var(--text-sm); font-weight: 700; color: var(--muted); }
 .report-grid dd { margin: 4px 0 0; }
+
+/* =========================================================
+   COMPLAINT PHOTOS
+   ========================================================= */
+
+.photo-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.photo-capture {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.camera-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: #101418;
+  padding: 16px;
+}
+
+.camera-preview {
+  width: 100%;
+  height: 100%;
+  max-height: calc(100dvh - 112px);
+  object-fit: contain;
+  background: #101418;
+}
+
+.camera-actions {
+  min-height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  color: #fff;
+}
+
+.camera-actions .btn-ghost {
+  color: #fff;
+}
+
+.camera-shutter {
+  width: 72px;
+  height: 72px;
+  border: 5px solid #fff;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: inset 0 0 0 5px #101418;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.photo-preview {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.photo-preview > img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  background: var(--paper-deep);
+}
+
+.photo-preview-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px;
+}
+
+.photo-progress {
+  padding: 8px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.photo-progress-track {
+  height: 4px;
+  margin-top: 6px;
+  background: var(--paper-deep);
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.photo-progress-track span {
+  display: block;
+  height: 100%;
+  background: var(--teal);
+  transition: width 160ms linear;
+}
+
+.staff-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 160px));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.staff-photo-thumb {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper-deep);
+  overflow: hidden;
+  padding: 0;
+}
+
+.staff-photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: rgba(16, 20, 24, 0.88);
+  padding: 56px 64px;
+}
+
+.photo-modal > img {
+  max-width: min(1100px, 90vw);
+  max-height: calc(100dvh - 112px);
+  object-fit: contain;
+  background: var(--dark);
+  border-radius: var(--radius-control);
+}
+
+.photo-modal-close,
+.photo-modal-prev,
+.photo-modal-next {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  z-index: 1;
+}
+
+.photo-modal-close {
+  top: 16px;
+  right: 16px;
+}
+
+.photo-modal-prev {
+  left: 16px;
+  top: 50%;
+}
+
+.photo-modal-next {
+  right: 16px;
+  top: 50%;
+}
+
+.candidate-photo-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .candidate-photo-comparison {
+    grid-template-columns: 1fr;
+  }
+
+  .photo-modal {
+    padding: 56px 16px 16px;
+  }
+
+  .photo-modal-prev {
+    left: 8px;
+  }
+
+  .photo-modal-next {
+    right: 8px;
+  }
+}
+
+.citizen-photo-grid-compact {
+  grid-template-columns: repeat(auto-fill, minmax(68px, 84px));
+  margin-top: 8px;
+}
+
+.report-row-wrap {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.report-row-wrap .report-row {
+  border-bottom: none;
+  padding-bottom: 0;
+}

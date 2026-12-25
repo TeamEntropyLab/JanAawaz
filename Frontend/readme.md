@@ -51,3 +51,7 @@ The backend is `../backend`. Routes are listed in `backend/main.py`; setup is in
 
 - `Frontend/Assets/` holds source assets. The emblem is copied to `public/brand/emblem.svg` and `src/app/icon.svg`.
 - Data is stored in Supabase by the backend (`backend/store.py`).
+- The report flow includes an optional photo step (camera with gallery fallback, 3-photo
+  maximum). Photos are compressed in the browser and uploaded through FastAPI; failed uploads
+  do not block complaint submission. The officer issue view shows photo counts and
+  authenticated thumbnails in expanded reports and duplicate comparisons.

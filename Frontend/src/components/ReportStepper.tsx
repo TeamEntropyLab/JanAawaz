@@ -6,6 +6,7 @@ import type { TranslationKey } from "@/lib/i18n";
 const STEPS: { key: TranslationKey }[] = [
   { key: "report.step.describe" },
   { key: "report.step.location" },
+  { key: "report.step.photos" },
   { key: "report.step.review" },
   { key: "report.step.done" },
 ];

@@ -73,6 +73,17 @@ class Deleted:
     created_at: datetime
 
 
+@dataclass
+class Photo:
+    id: str
+    complaint_id: Optional[str]
+    citizen_id: str
+    storage_key: str
+    content_type: str
+    size_bytes: int
+    created_at: datetime
+
+
 class StoreError(Exception):
     """The database could not be reached or refused the request."""
 
@@ -99,6 +110,8 @@ class MemoryStore:
         self._audit_logs: list[dict] = []
         self._candidates: dict[tuple[str, str], dict] = {}
         self._audio: dict[str, bytes] = {}
+        self._photos: dict[str, Photo] = {}
+        self._photo_bytes: dict[str, bytes] = {}
         self._ids = itertools.count(1)
         for row in seed_rows():
             self.add_keyword(**row)
@@ -213,12 +226,65 @@ class MemoryStore:
     def get_audio(self, key: str) -> Optional[bytes]:
         return self._audio.get(key)
 
+    # ------------------------------------------------------------ photos (private)
+    def store_photo(self, photo_id: str, citizen_id: str, key: str, data: bytes,
+                    content_type: str = "application/octet-stream", complaint_id: Optional[str] = None,
+                    size_bytes: int = 0) -> str:
+        self._photos[photo_id] = Photo(
+            id=photo_id,
+            complaint_id=complaint_id,
+            citizen_id=citizen_id,
+            storage_key=key,
+            content_type=content_type,
+            size_bytes=size_bytes,
+            created_at=_utcnow(),
+        )
+        self._photo_bytes[key] = data
+        return photo_id
+
+    def get_photo(self, photo_id: str) -> Optional[Photo]:
+        return self._photos.get(photo_id)
+
+    def get_photo_bytes(self, key: str) -> Optional[bytes]:
+        return self._photo_bytes.get(key)
+
+    def bind_photos(self, photo_ids: list[str], citizen_id: str, complaint_id: str) -> list[dict]:
+        bound = []
+        for photo_id in photo_ids:
+            photo = self._photos.get(photo_id)
+            if photo and photo.citizen_id == citizen_id and photo.complaint_id is None:
+                photo.complaint_id = complaint_id
+                bound.append({"id": photo.id, "storage_key": photo.storage_key,
+                              "content_type": photo.content_type, "size_bytes": photo.size_bytes})
+        return bound
+
+    def list_photos(self, complaint_id: str) -> list[dict]:
+        return [
+            {"id": photo.id, "storage_key": photo.storage_key,
+             "content_type": photo.content_type, "size_bytes": photo.size_bytes}
+            for photo in sorted(self._photos.values(), key=lambda p: p.created_at)
+            if photo.complaint_id == complaint_id
+        ]
+
+    def delete_photo(self, photo_id: str) -> bool:
+        photo = self._photos.pop(photo_id, None)
+        if photo:
+            self._photo_bytes.pop(photo.storage_key, None)
+        return photo is not None
+
+    def delete_photos_for_report(self, complaint_id: str) -> int:
+        photo_ids = [p.id for p in self._photos.values() if p.complaint_id == complaint_id]
+        for photo_id in photo_ids:
+            self.delete_photo(photo_id)
+        return len(photo_ids)
+
     # ------------------------------------------------------------ deleted duplicates
     def delete_report(self, report: Report, main: Report) -> None:
         for gone in self._deleted.values():
             if gone.main_id == report.id:
                 gone.main_id = main.id
         self._deleted[report.id] = Deleted(report.id, main.id, report.reporter_hash, report.created_at)
+        self.delete_photos_for_report(report.id)
         del self._reports[report.id]
 
     def get_deleted(self, report_id: str) -> Optional[Deleted]:
@@ -491,8 +557,108 @@ class SupabaseStore:
         self._storage_error(response, path)
         return response.content
 
+    # ------------------------------------------------------------ photos (private bucket)
+    def store_photo(self, photo_id: str, citizen_id: str, key: str, data: bytes,
+                    content_type: str = "application/octet-stream", complaint_id: Optional[str] = None,
+                    size_bytes: int = 0) -> str:
+        complaint_uuid = None
+        if complaint_id:
+            rows = self._call("GET", "complaints",
+                              {"select": "id", "tracking_id": f"eq.{complaint_id}", "limit": 1})
+            if rows:
+                complaint_uuid = rows[0]["id"]
+        path = f"storage/v1/object/{config.PHOTO_BUCKET}/{key}"
+        headers = dict(self._headers)
+        headers["Content-Type"] = content_type
+        headers["x-upsert"] = "true"
+        try:
+            response = self._http.post(self._root + "/" + path, content=data, headers=headers)
+        except self._errors as exc:
+            raise StoreError(f"cannot reach the database ({type(exc).__name__})") from exc
+        self._storage_error(response, path)
+        self._call("POST", "complaint_photos", body={
+            "id": photo_id,
+            "complaint_id": complaint_uuid,
+            "citizen_id": citizen_id,
+            "storage_key": key,
+            "content_type": content_type,
+            "size_bytes": size_bytes,
+        }, prefer="return=representation")
+        return photo_id
+
+    def get_photo(self, photo_id: str) -> Optional[dict]:
+        rows = self._call("GET", "complaint_photos",
+                          {"select": "id,complaint_id,citizen_id,storage_key,content_type,size_bytes",
+                           "id": f"eq.{photo_id}", "limit": 1})
+        return rows[0] if rows else None
+
+    def get_photo_bytes(self, key: str) -> Optional[bytes]:
+        path = f"storage/v1/object/{config.PHOTO_BUCKET}/{key}"
+        try:
+            response = self._http.get(self._root + "/" + path, headers=self._headers)
+        except self._errors as exc:
+            raise StoreError(f"cannot reach the database ({type(exc).__name__})") from exc
+        if response.status_code == 404:
+            return None
+        self._storage_error(response, path)
+        return response.content
+
+    def bind_photos(self, photo_ids: list[str], citizen_id: str, complaint_id: str) -> list[dict]:
+        complaint_rows = self._call("GET", "complaints",
+                                    {"select": "id", "tracking_id": f"eq.{complaint_id}", "limit": 1})
+        if not complaint_rows:
+            return []
+        complaint_uuid = complaint_rows[0]["id"]
+        bound = []
+        for photo_id in photo_ids[:3]:
+            rows = self._call("GET", "complaint_photos",
+                              {"select": "id,storage_key,content_type,size_bytes",
+                               "id": f"eq.{photo_id}", "citizen_id": f"eq.{citizen_id}",
+                               "complaint_id": "is.null", "limit": 1})
+            if not rows:
+                continue
+            self._call("PATCH", "complaint_photos", {"id": f"eq.{photo_id}"},
+                       {"complaint_id": complaint_uuid}, prefer="return=representation")
+            bound.append(rows[0])
+        return bound
+
+    def list_photos(self, complaint_id: str) -> list[dict]:
+        complaint_rows = self._call("GET", "complaints",
+                                    {"select": "id", "tracking_id": f"eq.{complaint_id}", "limit": 1})
+        if not complaint_rows:
+            return []
+        rows = self._call("GET", "complaint_photos",
+                          {"select": "id,storage_key,content_type,size_bytes",
+                           "complaint_id": f"eq.{complaint_rows[0]['id']}",
+                           "order": "created_at,id"})
+        return rows or []
+
+    def delete_photo(self, photo_id: str) -> bool:
+        rows = self._call("GET", "complaint_photos",
+                          {"select": "storage_key", "id": f"eq.{photo_id}", "limit": 1})
+        if not rows:
+            return False
+        key = rows[0]["storage_key"]
+        path = f"storage/v1/object/{config.PHOTO_BUCKET}/{key}"
+        try:
+            response = self._http.delete(self._root + "/" + path, headers=self._headers)
+        except self._errors as exc:
+            raise StoreError(f"cannot reach the database ({type(exc).__name__})") from exc
+        if response.status_code != 404:
+            self._storage_error(response, path)
+        deleted = self._call("DELETE", "complaint_photos", {"id": f"eq.{photo_id}", "select": "id"},
+                             prefer="return=representation")
+        return bool(deleted)
+
+    def delete_photos_for_report(self, complaint_id: str) -> int:
+        photos = self.list_photos(complaint_id)
+        for photo in photos:
+            self.delete_photo(photo["id"])
+        return len(photos)
+
     # ------------------------------------------------------------ deleted duplicates
     def delete_report(self, report: Report, main: Report) -> None:
+        self.delete_photos_for_report(report.id)
         self._call("POST", "rpc/ja_delete_duplicate",
                    body={"p_tracking_id": report.id, "p_main_tracking_id": main.id})
 

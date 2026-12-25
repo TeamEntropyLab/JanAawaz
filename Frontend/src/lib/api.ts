@@ -161,6 +161,20 @@ function normalizeComplaint(raw: unknown): Complaint {
     [asString(r.address), asString(r.ward ? `Ward ${r.ward}` : ""), asString(r.municipality)]
       .filter(Boolean)
       .join(", ");
+  const photos = Array.isArray(r.photos)
+    ? r.photos
+        .map((entry) => {
+          const p = asRecord(entry);
+          const photoId = asString(p.id);
+          if (!photoId) return null;
+          return {
+            id: photoId,
+            content_type: asString(p.content_type, "image/jpeg"),
+            size_bytes: asNumber(p.size_bytes),
+          };
+        })
+        .filter((p): p is NonNullable<typeof p> => p !== null)
+    : undefined;
   return {
     id,
     description: asString(r.description ?? r.summary ?? r.transcript ?? r.title),
@@ -169,6 +183,8 @@ function normalizeComplaint(raw: unknown): Complaint {
     created_at: asString(r.created_at ?? r.submitted_at ?? r.created),
     municipality: asString(r.municipality) || undefined,
     ward: r.ward !== undefined && r.ward !== null ? String(r.ward) : undefined,
+    photos,
+    photo_count: typeof r.photo_count === "number" ? r.photo_count : photos?.length,
   };
 }
 
@@ -250,6 +266,74 @@ export async function trackComplaint(id: string): Promise<TrackResult> {
 }
 
 /* ---------------- Authenticated citizen data ---------------- */
+
+export interface UploadedPhoto {
+  id: string;
+  content_type: string;
+  size_bytes: number;
+}
+
+export function uploadComplaintPhoto(
+  token: string,
+  file: Blob,
+  filename: string,
+  onProgress: (percent: number) => void,
+): Promise<UploadedPhoto> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const form = new FormData();
+    form.append("file", file, filename);
+    xhr.open("POST", `${BASE}/complaints/photos`);
+    xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+    };
+    xhr.onreadystatechange = () => {
+      if (xhr.readyState !== XMLHttpRequest.DONE) return;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as UploadedPhoto);
+        } catch {
+          reject(new ApiError("server", 500, "The photo upload response was invalid."));
+        }
+      } else {
+        if (xhr.status === 401) {
+          localStorage.removeItem("ja_token");
+          localStorage.removeItem("ja_phone");
+          window.location.assign("/");
+        }
+        let detail: string | undefined;
+        if (xhr.responseText) {
+          try {
+            const parsed = JSON.parse(xhr.responseText) as { detail?: unknown };
+            if (typeof parsed?.detail === "string") detail = parsed.detail;
+          } catch {
+            detail = undefined;
+          }
+        }
+        reject(new ApiError(codeFromStatus(xhr.status), xhr.status, detail || "The photo could not be uploaded.", detail));
+      }
+    };
+    xhr.onerror = () => reject(new ApiError("network", 0, "Could not upload the photo."));
+    xhr.send(form);
+  });
+}
+
+export async function deleteDraftPhoto(token: string, photoId: string): Promise<void> {
+  await request(`/complaints/photos/${encodeURIComponent(photoId)}`, {
+    method: "DELETE",
+    token,
+  });
+}
+
+export async function getCitizenPhoto(token: string, photoId: string): Promise<Blob> {
+  const response = await fetch(`${BASE}/complaints/photos/${encodeURIComponent(photoId)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Photo could not be loaded.");
+  return response.blob();
+}
 
 export async function getMyComplaints(
   token: string,
@@ -358,6 +442,7 @@ export async function submitComplaint(
         duplicate_choice: payload.duplicateChoice,
         duplicate_of: payload.duplicateId,
         location_source: payload.locationSource ?? "map_pin",
+        photo_ids: payload.photoIds,
       },
       timeoutMs: 60000,
     }),

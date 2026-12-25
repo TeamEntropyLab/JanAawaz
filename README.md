@@ -51,6 +51,12 @@ Run **one** Uvicorn worker. Login sessions are stored in process memory and are 
   from `complaints.updated_at`. Internal translation, keyword rescoring and AI processing do
   not change the public "last updated" time.
 - **Queue visibility:** no category filter hides pending/failed reports.
+- **Complaint photos:** citizens may add up to 3 optional JPEG, PNG or WebP photos. FastAPI
+  validates and re-encodes each image, strips EXIF/GPS metadata, and stores it in the private
+  `complaint-photos` Supabase bucket. Public tracking and public APIs expose no photo metadata.
+  Officer dashboards show photo counts and authenticated thumbnails; merge/unmerge/undo preserve
+  the photos on their original reports, and deleting an officer duplicate deletes that
+  duplicate's photos.
 
 ## Repository layout
 

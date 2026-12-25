@@ -1,5 +1,6 @@
 """HTTP tests through FastAPI TestClient (no real models, no network, in-memory store)."""
 import unittest
+import io
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
@@ -10,6 +11,7 @@ import main
 from core import rules
 from service import Service
 from store import MemoryStore
+from PIL import Image
 
 KEY = "test-api-key"
 
@@ -119,6 +121,150 @@ class AppTests(unittest.TestCase):
         mine = self.client.get("/complaints/mine", headers=self.auth())
         self.assertEqual(mine.status_code, 200)
         self.assertEqual([i["id"] for i in mine.json()["items"]], [posted["id"]])
+
+    def test_photo_upload_validation_owner_and_public_privacy(self):
+        h = self.auth()
+        buffer = io.BytesIO()
+        Image.new("RGB", (20, 20), "red").save(buffer, format="JPEG")
+        jpeg = buffer.getvalue()
+
+        unauthorized = self.client.post("/complaints/photos",
+                                        headers={"X-API-Key": KEY},
+                                        files={"file": ("photo.jpg", jpeg, "image/jpeg")})
+        self.assertEqual(unauthorized.status_code, 401)
+
+        uploaded = self.client.post("/complaints/photos", headers=h,
+                                    files={"file": ("photo.jpg", jpeg, "image/jpeg")})
+        self.assertEqual(uploaded.status_code, 200, uploaded.text)
+        photo_id = uploaded.json()["id"]
+
+        wrong = self.client.post("/complaints/photos", headers=h,
+                                 files={"file": ("notes.txt", b"plain text", "text/plain")})
+        self.assertEqual(wrong.status_code, 422)
+
+        with patch.object(config, "MAX_PHOTO_BYTES", 10):
+            too_large = self.client.post("/complaints/photos", headers=h,
+                                         files={"file": ("photo.jpg", jpeg, "image/jpeg")})
+            self.assertEqual(too_large.status_code, 413)
+
+        posted = self.submit(photo_ids=[photo_id])
+        queue = self.client.get("/officer/queue", headers=self.officer()).json()
+        member = next(m for g in queue["groups"] for m in g["members"] if m["id"] == posted["id"])
+        self.assertEqual(member["photo_count"], 1)
+        self.assertEqual(member["photos"][0]["id"], photo_id)
+        citizen_photo = self.client.get(f"/officer/photos/{photo_id}", headers=h)
+        self.assertEqual(citizen_photo.status_code, 401)
+        staff_photo = self.client.get(f"/officer/photos/{photo_id}", headers=self.officer())
+        self.assertEqual(staff_photo.status_code, 200)
+
+        track = self.client.get(f"/complaints/track/{posted['id']}", headers=self.headers).json()
+        mine = self.client.get("/complaints/mine", headers=h).json()
+        stats = self.client.get("/stats/public", headers=self.headers).json()
+        for payload in (track, mine, stats):
+            serialized = str(payload).lower()
+            self.assertNotIn("storage_key", serialized)
+            self.assertNotIn("photo_ids", serialized)
+        for payload in (track, stats):
+            self.assertNotIn("photo", str(payload).lower())
+
+        # Owner can see metadata in /complaints/mine and stream bytes; other citizens cannot.
+        self.assertEqual(mine["items"][0]["photo_count"], 1)
+        self.assertEqual(mine["items"][0]["photos"][0]["id"], photo_id)
+        owner_photo = self.client.get(f"/complaints/photos/{photo_id}", headers=h)
+        self.assertEqual(owner_photo.status_code, 200)
+        other_headers = self.auth("9841000099")
+        other_photo = self.client.get(f"/complaints/photos/{photo_id}", headers=other_headers)
+        self.assertEqual(other_photo.status_code, 403)
+        anon_photo = self.client.get(f"/complaints/photos/{photo_id}", headers=self.headers)
+        self.assertEqual(anon_photo.status_code, 401)
+
+    def test_delete_duplicate_removes_its_photos(self):
+        first = self.submit("pothole near the school")
+        h = self.auth()
+        buffer = io.BytesIO()
+        Image.new("RGB", (16, 16), "green").save(buffer, format="JPEG")
+        uploaded = self.client.post("/complaints/photos", headers=h,
+                                    files={"file": ("photo.jpg", buffer.getvalue(), "image/jpeg")})
+        photo_id = uploaded.json()["id"]
+        second = self.submit("pothole near school again", photo_ids=[photo_id],
+                             duplicate_choice="same", duplicate_of=first["id"])
+        officer = self.officer()
+        confirmed = self.client.post(
+            f"/officer/candidates/{second['id']}/{first['id']}/confirm", headers=officer)
+        self.assertEqual(confirmed.status_code, 200)
+        deleted = self.client.delete(f"/officer/reports/{second['id']}", headers=officer)
+        self.assertEqual(deleted.status_code, 200)
+        self.assertIsNone(main._service.store.get_photo(photo_id))
+
+    def test_photos_survive_confirm_unmerge_and_undo(self):
+        first = self.submit("pothole near the school")
+        h = self.auth()
+        buffer = io.BytesIO()
+        Image.new("RGB", (16, 16), "blue").save(buffer, format="PNG")
+        uploaded = self.client.post("/complaints/photos", headers=h,
+                                    files={"file": ("photo.png", buffer.getvalue(), "image/png")})
+        photo_id = uploaded.json()["id"]
+        second = self.submit("pothole near school again", photo_ids=[photo_id])
+
+        officer = self.officer()
+        confirmed = self.client.post(
+            f"/officer/candidates/{second['id']}/{first['id']}/confirm", headers=officer)
+        self.assertEqual(confirmed.status_code, 200)
+
+        queue = self.client.get("/officer/queue", headers=officer).json()
+        member = next(m for g in queue["groups"] for m in g["members"] if m["id"] == second["id"])
+        self.assertEqual(member["photo_count"], 1)
+
+        unmerged = self.client.post(f"/officer/reports/{second['id']}/unmerge", headers=officer)
+        self.assertEqual(unmerged.status_code, 200)
+        queue = self.client.get("/officer/queue", headers=officer).json()
+        member = next(m for g in queue["groups"] for m in g["members"] if m["id"] == second["id"])
+        self.assertEqual(member["photo_count"], 1)
+
+        undone = self.client.post(f"/officer/reports/{second['id']}/undo", headers=officer)
+        self.assertEqual(undone.status_code, 200)
+        queue = self.client.get("/officer/queue", headers=officer).json()
+        member = next(m for g in queue["groups"] for m in g["members"] if m["id"] == second["id"])
+        self.assertEqual(member["photo_count"], 1)
+
+    def test_bind_photos_runs_after_add_report_and_strips_png_metadata(self):
+        from PIL import PngImagePlugin
+        from photo_service import reencode_photo
+
+        # Verify PNG text/metadata is stripped on re-encode.
+        png_info = PngImagePlugin.PngInfo()
+        png_info.add_text("GPS", "27.7172,85.3240")
+        buf = io.BytesIO()
+        Image.new("RGB", (20, 20), "purple").save(buf, format="PNG", pnginfo=png_info)
+        cleaned, content_type, _key = reencode_photo(buf.getvalue(), config.MAX_PHOTO_BYTES)
+        self.assertEqual(content_type, "image/png")
+        with Image.open(io.BytesIO(cleaned)) as reloaded:
+            self.assertNotIn("GPS", reloaded.info)
+
+        # Verify add_report executes before bind_photos (required for Supabase FK lookup).
+        h = self.auth()
+        uploaded = self.client.post("/complaints/photos", headers=h,
+                                    files={"file": ("meta.png", buf.getvalue(), "image/png")})
+        self.assertEqual(uploaded.status_code, 200)
+        photo_id = uploaded.json()["id"]
+
+        order = []
+        orig_add = main._service.store.add_report
+        orig_bind = main._service.store.bind_photos
+
+        def spy_add(report):
+            order.append("add_report")
+            return orig_add(report)
+
+        def spy_bind(ids, citizen_id, complaint_id):
+            order.append("bind_photos")
+            return orig_bind(ids, citizen_id, complaint_id)
+
+        with patch.object(main._service.store, "add_report", side_effect=spy_add), \
+             patch.object(main._service.store, "bind_photos", side_effect=spy_bind):
+            self.submit("broken pipe near temple", photo_ids=[photo_id])
+
+        self.assertEqual(order, ["add_report", "bind_photos"])
 
     def test_transcribe_uploads_audio_and_returns_key(self):
         h = self.auth()

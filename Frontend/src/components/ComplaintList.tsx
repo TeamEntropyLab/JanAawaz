@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CalendarBlank, MapPin } from "@phosphor-icons/react";
+import { ArrowRight, CalendarBlank, Image as ImageIcon, MapPin } from "@phosphor-icons/react";
 import { formatDate } from "@/lib/format";
 import type { Complaint } from "@/lib/types";
-import { useI18n } from "./Providers";
+import { CitizenPhotoGrid } from "./CitizenPhotoGrid";
+import { useAuth, useI18n } from "./Providers";
 import { StatusPill } from "./StatusPill";
 
 interface ComplaintListProps {
@@ -16,6 +17,7 @@ interface ComplaintListProps {
 
 export function ComplaintList({ items, state, onRetry, limit }: ComplaintListProps) {
   const { t, lang } = useI18n();
+  const { token } = useAuth();
 
   if (state === "loading") {
     return (
@@ -55,37 +57,54 @@ export function ComplaintList({ items, state, onRetry, limit }: ComplaintListPro
 
   return (
     <ul className="report-list">
-      {visible.map((item) => (
-        <li key={item.id}>
-          <Link className="report-row" href={`/track?id=${encodeURIComponent(item.id)}`}>
-            <div>
-              <div className="report-row-top">
-                <span className="report-id mono-id">{item.id}</span>
-                <StatusPill status={item.status} />
+      {visible.map((item) => {
+        const photoCount = item.photo_count ?? item.photos?.length ?? 0;
+        return (
+          <li key={item.id} className="report-row-wrap">
+            <Link className="report-row" href={`/track?id=${encodeURIComponent(item.id)}`}>
+              <div>
+                <div className="report-row-top">
+                  <span className="report-id mono-id">{item.id}</span>
+                  <StatusPill status={item.status} />
+                </div>
+                <p className="report-desc">{item.description || "—"}</p>
+                <div className="report-meta">
+                  {item.location ? (
+                    <span>
+                      <MapPin size={14} aria-hidden="true" />
+                      {item.location}
+                    </span>
+                  ) : null}
+                  {item.created_at ? (
+                    <span>
+                      <CalendarBlank size={14} aria-hidden="true" />
+                      {formatDate(item.created_at, lang)}
+                    </span>
+                  ) : null}
+                  {photoCount > 0 ? (
+                    <span>
+                      <ImageIcon size={14} aria-hidden="true" />
+                      {t("report.photoCount", { count: photoCount })}
+                    </span>
+                  ) : null}
+                </div>
               </div>
-              <p className="report-desc">{item.description || "—"}</p>
-              <div className="report-meta">
-                {item.location ? (
-                  <span>
-                    <MapPin size={14} aria-hidden="true" />
-                    {item.location}
-                  </span>
-                ) : null}
-                {item.created_at ? (
-                  <span>
-                    <CalendarBlank size={14} aria-hidden="true" />
-                    {formatDate(item.created_at, lang)}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-            <span className="report-row-end">
-              <ArrowRight size={18} aria-hidden="true" />
-              <span className="sr-only">{t("dash.viewDetails")}</span>
-            </span>
-          </Link>
-        </li>
-      ))}
+              <span className="report-row-end">
+                <ArrowRight size={18} aria-hidden="true" />
+                <span className="sr-only">{t("dash.viewDetails")}</span>
+              </span>
+            </Link>
+            {item.photos?.length ? (
+              <CitizenPhotoGrid
+                label={`${t("report.reviewPhotosLabel")} — ${item.id}`}
+                token={token}
+                photos={item.photos}
+                compact
+              />
+            ) : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }

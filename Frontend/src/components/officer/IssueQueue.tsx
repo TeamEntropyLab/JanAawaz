@@ -21,6 +21,7 @@ import {
 } from "@/lib/officer-api";
 import { StatusPill } from "../StatusPill";
 import { useOfficerCall } from "./useOfficerCall";
+import { PhotoGallery } from "./PhotoGallery";
 
 const LeafletMap = dynamic(() => import("../LeafletMap"), { ssr: false });
 const STATUSES = ["under_review", "in_progress", "resolved", "rejected"];
@@ -162,6 +163,7 @@ export function IssueQueue({ token, onExpired }: { token: string; onExpired: () 
       {list.map((g) => (
         <Issue
           key={g.group_id}
+          token={token}
           group={g}
           isExpanded={expandedIssue === g.group_id}
           onToggle={() => toggleIssue(g.group_id)}
@@ -257,6 +259,7 @@ export function IssueQueue({ token, onExpired }: { token: string; onExpired: () 
 
 interface IssueProps {
   group: Group & { pendingCandidates: number };
+  token: string;
   isExpanded: boolean;
   onToggle: () => void;
   others: Group[];
@@ -279,6 +282,7 @@ function Issue(props: IssueProps) {
   const [showMerged, setShowMerged] = useState(false);
   const target = props.others.some((o) => o.group_id === into) ? into : "";
   const merged = g.report_count > 1;
+  const photoCount = g.members.reduce((count, member) => count + (member.photo_count ?? member.photos?.length ?? 0), 0);
 
   // Calculate pending candidates for this group (should match parent calculation)
   const pendingCandidates = g.members.reduce((count, member) =>
@@ -321,6 +325,12 @@ function Issue(props: IssueProps) {
                 <span className="issue-stat-label">Reporters</span>
                 <span className="issue-stat-value">{g.reporters}</span>
               </div>
+              {photoCount > 0 && (
+                <div className="issue-stat">
+                  <span className="issue-stat-label">Photos</span>
+                  <span className="issue-stat-value">{photoCount}</span>
+                </div>
+              )}
               {pendingCandidates > 0 && (
                 <div className="issue-stat">
                   <span className="issue-stat-label">Pending</span>
@@ -453,6 +463,9 @@ function Issue(props: IssueProps) {
                 </div>
               )}
             </div>
+            {anchorReport.photos?.length ? (
+              <PhotoGallery token={props.token ?? ""} reportId={anchorReport.id} photos={anchorReport.photos} />
+            ) : null}
             {anchorReport.can_undo && (
               <div className="candidate-actions">
                 <button
@@ -498,6 +511,18 @@ function Issue(props: IssueProps) {
                         </span>
                         <span className="candidate-meta-item">{DECISIONS[c.decision] ?? c.decision}</span>
                       </div>
+                      {(member.photos?.length || c.candidate.photos?.length) ? (
+                        <div className="candidate-photo-comparison">
+                          <div>
+                            <span className="field-hint">Current report · {member.id}</span>
+                            <PhotoGallery token={props.token} reportId={member.id} photos={member.photos ?? []} />
+                          </div>
+                          <div>
+                            <span className="field-hint">Candidate · {c.id}</span>
+                            <PhotoGallery token={props.token} reportId={c.id} photos={c.candidate.photos ?? []} />
+                          </div>
+                        </div>
+                      ) : null}
                       {c.decision === "pending" && (
                         <div className="candidate-actions">
                           <button
@@ -560,6 +585,7 @@ function Issue(props: IssueProps) {
                           {LINKS[member.link] ?? member.link}
                           {`. ${member.distance_m} m from the issue centre, similarity ${member.similarity ?? "not available"}`}
                         </p>
+                        <PhotoGallery token={props.token} reportId={member.id} photos={member.photos ?? []} />
                       </div>
                       <div className="merged-report-actions">
                         <button

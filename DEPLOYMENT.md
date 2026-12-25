@@ -125,7 +125,9 @@ backend/supabase/migrations/
 ├── 20261224000000_init.sql
 ├── 20261224000100_staff_roles.sql
 ├── 20261224000200_ai_worker.sql
-└── 20261224000300_duplicate_review.sql
+├── 20261224000300_duplicate_review.sql
+├── 20261225000000_auto_merge_scoring.sql
+└── 20261225001000_complaint_photos.sql
 ```
 
 What they add, in order:
@@ -140,6 +142,8 @@ What they add, in order:
    `complaints.previous_link`, updated `ja_save_reports` (edited/original transcript and
    undo link), and candidate RPCs (`ja_save_duplicate_candidates`, `ja_candidates`,
    `ja_decide_candidate`, `ja_reset_confirmed_candidates`).
+5. `20261225001000_complaint_photos.sql` — additive: `complaint_photos` metadata table and
+   private `complaint-photos` Storage bucket.
 
 Local verification (never against production data):
 
@@ -164,6 +168,21 @@ a mocked Supabase REST/storage client; the hosted project was not modified.
 - In-memory mode keeps audio bytes in RAM and loses them on restart.
 - **Retention policy is unresolved.** No automatic deletion is implemented. Do not describe
   audio as kept forever.
+
+### Complaint photos
+
+- Bucket `complaint-photos` is private. The backend creates server-generated keys under
+  `photos/<32 hex>.<jpg|png|webp>`.
+- Citizens may upload at most 3 photos per report. The backend allows JPEG, PNG and WebP, limits
+  each upload to 8 MB, re-encodes it to at most 1600 x 1600, and removes EXIF/GPS metadata.
+- Photo rows in `complaint_photos` point to the individual complaint and the authenticated
+  citizen. Submission binds draft photo IDs to the complaint; public APIs and tracking never
+  expose photo IDs, keys or bytes.
+- Authenticated officer routes stream private photo bytes to the officer dashboard. The
+  dashboard only loads these blobs for expanded/report views.
+- Abandoned draft photos may exist without a `complaint_id`; no automatic orphan cleanup is
+  implemented yet. They must be audited and removed manually, or a scheduled cleanup can be
+  added after a retention decision.
 
 ## 10. AI model downloading
 
