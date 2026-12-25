@@ -53,28 +53,32 @@ export default function OfficerPage() {
 
   return (
     <div className="officer">
-      <header className="officer-head">
-        <Brand href="/officer" sub="Officer console" />
-        {token ? (
-          <>
-            <nav aria-label="Officer sections">
-              {TABS.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  className="officer-tab"
-                  aria-current={tab === name ? "page" : undefined}
-                  onClick={() => setTab(name)}
-                >
-                  {name}
+      <header className="topbar">
+        <div className="topbar-inner">
+          <Brand href="/officer" sub="Officer console" />
+          {token ? (
+            <>
+              <nav className="topbar-nav" aria-label="Officer sections">
+                {TABS.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="nav-link"
+                    aria-current={tab === name ? "page" : undefined}
+                    onClick={() => setTab(name)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </nav>
+              <div className="topbar-right">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={signOut}>
+                  Sign out
                 </button>
-              ))}
-            </nav>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={signOut}>
-              Sign out
-            </button>
-          </>
-        ) : null}
+              </div>
+            </>
+          ) : null}
+        </div>
       </header>
       <main id="main" className="officer-main">
         {!token ? (
