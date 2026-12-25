@@ -70,6 +70,14 @@ private `complaint-audio` bucket, save the complaint with `processing_status`
 - Use Noto Sans Devanagari for Nepali text.
 - Keep the citizen flow short and mobile-friendly.
 - Use only test data while OTP is mocked.
+- Complaint photos are optional. The citizen flow must still submit when a photo upload fails.
+- Maximum 3 photos per report. Accept JPEG, PNG and WebP only; re-encode server-side and strip EXIF/GPS metadata.
+- Upload photos only through FastAPI to the private `complaint-photos` Supabase bucket. Never accept a storage key or photo path from the client.
+- Photo metadata belongs to the individual report, not the merged issue. Draft uploads are owned by the authenticated citizen until bound by submission.
+- Public tracking and public APIs must never return photo IDs, URLs, storage keys or image bytes.
+- Authenticated staff receive photo bytes only through backend officer-photo routes. Staff dashboards show photo counts and grouped, clickable thumbnails.
+- Merge, confirm, unmerge and undo never move or delete photos. Delete-duplicate deletes only that duplicate report's photos and its storage objects.
+- Photo retention is unresolved by default: keep photos until their report is deleted or the duplicate-delete policy removes them. Orphaned draft uploads require cleanup/documentation.
 
 ## Not decided yet
 Ask the team before assuming: SMS provider, per-official login, audio retention period, phone hashing, seed data. The duplicate thresholds (200 m, 0.72) are starting values that still need testing on real complaints.

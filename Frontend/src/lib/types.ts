@@ -9,6 +9,12 @@ export type ComplaintStatus =
   | "resolved"
   | "rejected";
 
+export interface ComplaintPhoto {
+  id: string;
+  content_type: string;
+  size_bytes: number;
+}
+
 export interface Complaint {
   id: string;
   description: string;
@@ -17,6 +23,8 @@ export interface Complaint {
   created_at: string;
   municipality?: string;
   ward?: string;
+  photos?: ComplaintPhoto[];
+  photo_count?: number;
 }
 
 export interface PublicStats {
@@ -90,4 +98,5 @@ export interface SubmitPayload {
   duplicateChoice: "same" | "different" | null;
   duplicateId: string | null;
   locationSource?: "gps" | "map_pin";
+  photoIds: string[];
 }

@@ -1,32 +1,36 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
+  Image as ImageIcon,
   MapPin,
   PencilSimple,
   WarningCircle,
 } from "@phosphor-icons/react";
+import { CitizenPhotoGrid } from "@/components/CitizenPhotoGrid";
 import { DuplicateCheck, type DuplicateSelection } from "@/components/DuplicateCheck";
 import { LocationPicker, type LocationErrors } from "@/components/LocationPicker";
 import { ReportStepper } from "@/components/ReportStepper";
 import { SubmitSuccess } from "@/components/SubmitSuccess";
 import { TranscriptEditor } from "@/components/TranscriptEditor";
 import { VoiceRecorder, type RecordedResult } from "@/components/VoiceRecorder";
+import { PhotoCapture, type PhotoItem } from "@/components/PhotoCapture";
 import { useAuth, useI18n } from "@/components/Providers";
 import { ApiError, submitComplaint } from "@/lib/api";
 import type { LocationValue, SubmitResult } from "@/lib/types";
 
-type Step = "describe" | "location" | "review" | "done";
+type Step = "describe" | "location" | "photos" | "review" | "done";
 type DescribeMode = "record" | "transcript";
 
 const STEP_INDEX: Record<Step, number> = {
   describe: 0,
   location: 1,
-  review: 2,
-  done: 3,
+  photos: 2,
+  review: 3,
+  done: 4,
 };
 
 const EMPTY_LOCATION: LocationValue = {
@@ -62,6 +66,31 @@ export default function ReportPage() {
   const [locationErrors, setLocationErrors] = useState<LocationErrors>({});
 
   const [duplicateSelection, setDuplicateSelection] = useState<DuplicateSelection | null>(null);
+  const [photoItems, setPhotoItems] = useState<PhotoItem[]>([]);
+  const photoItemsRef = useRef<PhotoItem[]>([]);
+  photoItemsRef.current = photoItems;
+
+  const photoIds = useMemo(
+    () =>
+      photoItems
+        .filter((item) => item.status === "uploaded" && item.photoId)
+        .map((item) => item.photoId as string),
+    [photoItems],
+  );
+
+  const photoPreviews = useMemo(
+    () =>
+      photoItems
+        .filter((item) => item.status !== "error")
+        .map((item) => ({ id: item.localId, url: item.previewUrl })),
+    [photoItems],
+  );
+
+  useEffect(() => {
+    return () => {
+      photoItemsRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+    };
+  }, []);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -116,7 +145,7 @@ export default function ReportPage() {
     if (location.lat === null || location.lng === null) errors.pin = t("report.locationRequired");
     setLocationErrors(errors);
     if (Object.keys(errors).length > 0) return;
-    setStep("review");
+    setStep("photos");
   }
 
   const handleSubmit = useCallback(async () => {
@@ -137,6 +166,7 @@ export default function ReportPage() {
         locationSource: location.source ?? "map_pin",
         duplicateChoice: duplicateSelection?.choice ?? null,
         duplicateId: duplicateSelection?.id ?? null,
+        photoIds,
       });
       setResult(submitted);
       setResultPending(Boolean(submitted.processing_pending ?? pendingProcessing));
@@ -167,6 +197,7 @@ export default function ReportPage() {
     location,
     originalTranscript,
     pendingProcessing,
+    photoIds,
     submitting,
     t,
     token,
@@ -178,7 +209,12 @@ export default function ReportPage() {
   if (step === "done" && result) {
     return (
       <div className="wizard">
-        <SubmitSuccess result={result} pendingProcessing={resultPending} location={location} />
+        <SubmitSuccess
+          result={result}
+          pendingProcessing={resultPending}
+          location={location}
+          photoPreviews={photoPreviews}
+        />
       </div>
     );
   }
@@ -270,6 +306,31 @@ export default function ReportPage() {
           </div>
         ) : null}
 
+        {step === "photos" ? (
+          <div className="wizard-step">
+            <div className="wizard-step-head">
+              <h2>{t("report.photosTitle")}</h2>
+              <p>{t("report.photosLead")}</p>
+            </div>
+            <PhotoCapture
+              token={token}
+              items={photoItems}
+              onItemsChange={setPhotoItems}
+            />
+            <div className="wizard-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setStep("location")}>
+                <ArrowLeft size={16} weight="bold" aria-hidden="true" />
+                {t("common.back")}
+              </button>
+              <span className="spacer" />
+              <button type="button" className="btn btn-primary btn-lg" onClick={() => setStep("review")}>
+                {t("report.continueReview")}
+                <ArrowRight size={18} weight="bold" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         {step === "review" ? (
           <div className="wizard-step">
             <div className="wizard-step-head">
@@ -335,6 +396,33 @@ export default function ReportPage() {
               ) : null}
             </section>
 
+            <section
+              aria-labelledby="review-photos-heading"
+              style={{ marginTop: 24, paddingTop: 24, borderTop: "1px solid var(--line)" }}
+            >
+              <div className="dash-section-head">
+                <h3 id="review-photos-heading" style={{ fontSize: "var(--text-lg)" }}>
+                  {t("report.reviewPhotosLabel")}
+                </h3>
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() => setStep("photos")}
+                >
+                  <ImageIcon size={16} aria-hidden="true" />
+                  {t("report.editPhotos")}
+                </button>
+              </div>
+              {photoPreviews.length ? (
+                <CitizenPhotoGrid
+                  label={t("report.reviewPhotosLabel")}
+                  previews={photoPreviews}
+                />
+              ) : (
+                <p className="field-hint">{t("report.noPhotosAdded")}</p>
+              )}
+            </section>
+
             <DuplicateCheck
               token={token}
               transcript={transcript}
@@ -359,7 +447,7 @@ export default function ReportPage() {
               <button
                 type="button"
                 className="btn btn-ghost"
-                onClick={() => setStep("location")}
+                onClick={() => setStep("photos")}
                 disabled={submitting}
               >
                 <ArrowLeft size={16} weight="bold" aria-hidden="true" />

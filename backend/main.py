@@ -8,9 +8,9 @@ import secrets
 import threading
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 import config
 from schemas import Complaint, Draft, Keyword, Merge, Passcode, Phone, Status, Verify
@@ -179,6 +179,28 @@ def duplicate_candidates(body: Draft, _phone: str = Depends(_citizen)):
 def submit(body: Complaint, phone: str = Depends(_citizen)):
     return get_service().submit(phone, body)
 
+@router.post("/complaints/photos")
+async def upload_photo(
+    file: UploadFile = File(...),
+    phone: str = Depends(_citizen),
+):
+    data = await file.read(config.MAX_PHOTO_BYTES + 1)
+    return get_service().upload_photo(phone, data, file.filename or "", file.content_type or "")
+
+@router.get("/complaints/photos/{photo_id}")
+def citizen_photo(photo_id: str, phone: str = Depends(_citizen)):
+    result = get_service().citizen_photo(phone, photo_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Photo not found.")
+    data, content_type = result
+    return Response(content=data, media_type=content_type,
+                    headers={"Cache-Control": "private, max-age=300"})
+
+
+@router.delete("/complaints/photos/{photo_id}")
+def delete_draft_photo(photo_id: str, phone: str = Depends(_citizen)):
+    return get_service().delete_draft_photo(phone, photo_id)
+
 
 @router.get("/complaints/mine")
 def mine(phone: str = Depends(_citizen)):
@@ -189,6 +211,15 @@ def mine(phone: str = Depends(_citizen)):
 @router.get("/officer/queue")
 def queue(closed: bool = False, _officer: None = Depends(_officer)):
     return get_service().queue(closed)
+
+@router.get("/officer/photos/{photo_id}")
+def officer_photo(photo_id: str, _officer: None = Depends(_officer)):
+    result = get_service().officer_photo(photo_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Photo not found.")
+    data, content_type = result
+    return Response(content=data, media_type=content_type,
+                    headers={"Cache-Control": "private, max-age=300"})
 
 
 @router.post("/officer/reprocess")

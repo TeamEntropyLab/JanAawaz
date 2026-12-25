@@ -46,7 +46,14 @@ export interface CandidateReview {
     status: string;
     place: string;
     created_at: string;
+    photos?: PhotoReference[];
   };
+}
+
+export interface PhotoReference {
+  id: string;
+  content_type: string;
+  size_bytes: number;
 }
 
 export interface Member {
@@ -77,6 +84,8 @@ export interface Member {
   similarity: number | null;
   reporter: string;
   candidates: CandidateReview[];
+  photos?: PhotoReference[];
+  photo_count?: number;
 }
 
 export interface Group {
@@ -141,6 +150,15 @@ export const mergeGroups = (token: string, from: string, into: string) =>
   post(`/officer/groups/${from}/merge`, token, { target_group_id: into });
 export const setStatus = (token: string, group: string, status: string, note: string) =>
   post(`/officer/groups/${group}/status`, token, { status, note });
+
+export async function getOfficerPhoto(token: string, photoId: string): Promise<Blob> {
+  const response = await fetch(`/api/proxy/officer/photos/${encodeURIComponent(photoId)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Photo could not be loaded.");
+  return response.blob();
+}
 
 export const getCategories = (token: string) => request<Category[]>("/officer/categories", { token });
 export const getKeywords = (token: string) => request<Keyword[]>("/officer/keywords", { token });

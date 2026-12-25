@@ -13,6 +13,7 @@ Run in filename order and keep the existing filenames:
 3. `migrations/20261224000200_ai_worker.sql` — grouping, urgency keywords, audit, delete-duplicate RPC
 4. `migrations/20261224000300_duplicate_review.sql` — duplicate candidates, `previous_link`, candidate RPCs, updated `ja_save_reports`
 5. `migrations/20261225000000_auto_merge_scoring.sql` — more categories and keywords, scoring columns, `audit_logs` (apply before deploying this backend)
+6. `migrations/20261225001000_complaint_photos.sql` — additive complaint photo metadata table and private `complaint-photos` bucket
 
 Migration 4 is additive and never auto-merges. It creates:
 - `complaints.previous_link` for exact undo
@@ -26,6 +27,17 @@ Migration 4 is additive and never auto-merges. It creates:
 The backend stores recordings in a private Storage bucket named `complaint-audio` under keys
 `audio/<32 hex>.<ext>`. Create the bucket as **private** before using the hosted project.
 The backend accesses it with `SUPABASE_SECRET_KEY`; never expose that key to the browser.
+
+## Photo bucket
+
+The additive `20261225001000_complaint_photos.sql` migration creates a private
+`complaint-photos` bucket and a `complaint_photos` metadata table. Photo bytes live in Storage;
+the table stores the server-generated key, owner citizen, optional complaint binding, content
+type and size. FastAPI re-encodes uploads and strips EXIF/GPS metadata. Public RLS access is
+revoked; officer photo bytes are streamed only through authenticated backend routes.
+
+Draft photos have no `complaint_id` until submission binds them. Abandoned draft uploads are
+orphaned until a cleanup policy is implemented; no automatic deletion is configured.
 
 ## Applying (requires owner authorization)
 

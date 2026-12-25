@@ -12,10 +12,12 @@ import logging
 import re
 import secrets
 import threading
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Optional
 
 import config
+from photo_service import reencode_photo
 from core import classifier, rules, scorer
 from core.geo import haversine_m, in_nepal
 from core.normalize import clean_text
@@ -377,6 +379,74 @@ class Service:
             })
         return out
 
+    # ------------------------------------------------------------------ photos
+    def upload_photo(self, phone: str, data: bytes, filename: str, content_type: str) -> dict:
+        if len(data) > config.MAX_PHOTO_BYTES:
+            raise ServiceError(413, "Photo is too large (8 MB maximum).")
+        try:
+            reencoded, output_type, storage_key = reencode_photo(data, config.MAX_PHOTO_BYTES)
+        except ValueError as exc:
+            raise ServiceError(422, str(exc)) from exc
+        citizen_id = self._reporter(phone)
+        photo_id = str(uuid.uuid4())
+        try:
+            self.store.store_photo(
+                photo_id, citizen_id, storage_key, reencoded, output_type,
+                size_bytes=len(reencoded),
+            )
+        except StoreError as exc:
+            raise ServiceError(503, "Photo storage is not available. Try again.") from exc
+        return {
+            "id": photo_id,
+            "content_type": output_type,
+            "size_bytes": len(reencoded),
+        }
+
+    def delete_draft_photo(self, phone: str, photo_id: str) -> dict:
+        citizen_id = self._reporter(phone)
+        photo = self.store.get_photo(photo_id)
+        if photo is None:
+            raise ServiceError(404, "Photo not found.")
+        owner = photo.citizen_id if hasattr(photo, "citizen_id") else photo.get("citizen_id")
+        complaint_id = photo.complaint_id if hasattr(photo, "complaint_id") else photo.get("complaint_id")
+        if owner != citizen_id or complaint_id is not None:
+            raise ServiceError(403, "You cannot delete this photo.")
+        if not self.store.delete_photo(photo_id):
+            raise ServiceError(404, "Photo not found.")
+        return {"deleted": True}
+
+    def citizen_photo(self, phone: str, photo_id: str):
+        citizen_id = self._reporter(phone)
+        photo = self.store.get_photo(photo_id)
+        if photo is None:
+            return None
+        owner = photo.citizen_id if hasattr(photo, "citizen_id") else photo.get("citizen_id")
+        if owner != citizen_id:
+            raise ServiceError(403, "You cannot view this photo.")
+        key = photo.storage_key if hasattr(photo, "storage_key") else photo.get("storage_key")
+        content_type = photo.content_type if hasattr(photo, "content_type") else photo.get("content_type")
+        try:
+            data = self.store.get_photo_bytes(key)
+        except StoreError as exc:
+            raise ServiceError(503, "Photo storage is not available.") from exc
+        if data is None:
+            return None
+        return data, content_type or "application/octet-stream"
+
+    def officer_photo(self, photo_id: str):
+        photo = self.store.get_photo(photo_id)
+        if photo is None:
+            return None
+        key = photo.storage_key if hasattr(photo, "storage_key") else photo.get("storage_key")
+        content_type = photo.content_type if hasattr(photo, "content_type") else photo.get("content_type")
+        try:
+            data = self.store.get_photo_bytes(key)
+        except StoreError as exc:
+            raise ServiceError(503, "Photo storage is not available.") from exc
+        if data is None:
+            return None
+        return data, content_type or "application/octet-stream"
+
     def submit(self, phone: str, body) -> dict:
         transcript = clean_text(getattr(body, "transcript", "") or "")
         original = clean_text(getattr(body, "original_transcript", "") or "")
@@ -411,11 +481,17 @@ class Service:
             base_severity=info["base_severity"], modifiers=info["modifiers"],
         )
         report.group_id = report.id
-        # Save before any AI result, so the report and its Research ID survive failures.
+        # Save before any AI result or photo bind, so the report and its Research ID survive failures.
         try:
             self.store.add_report(report)
         except StoreError as exc:
             raise ServiceError(503, "The database is not available. Try again.") from exc
+        photo_ids = [str(value) for value in (getattr(body, "photo_ids", []) or [])[:3]]
+        if photo_ids:
+            try:
+                self.store.bind_photos(photo_ids, reporter, report.id)
+            except StoreError as exc:
+                log.warning("Could not bind photos for %s: %s", report.id, exc)
 
         pending_flag = bool(getattr(body, "pending_processing", False))
         if pending_flag or not transcript:
@@ -476,9 +552,14 @@ class Service:
         for r in sorted(reports, key=lambda x: x.created_at, reverse=True):
             if r.reporter_hash != reporter:
                 continue
+            photos = [
+                {k: v for k, v in photo.items() if k != "storage_key"}
+                for photo in self.store.list_photos(r.id)
+            ]
             items.append({"id": r.id, "description": r.transcript, "location": _place(r),
                           "status": _pill(r, anchors[r.group_id]), "created_at": _iso(r.created_at),
-                          "municipality": r.municipality, "ward": r.ward})
+                          "municipality": r.municipality, "ward": r.ward,
+                          "photos": photos, "photo_count": len(photos)})
         for gone in self.store.list_deleted():
             if gone.reporter_hash != reporter:
                 continue
@@ -603,12 +684,20 @@ class Service:
                             "id": other.id, "transcript": other.transcript,
                             "status": _display_status(other), "place": _place(other),
                             "created_at": _iso(other.created_at),
+                            "photos": [
+                                {k: v for k, v in photo.items() if k != "storage_key"}
+                                for photo in self.store.list_photos(other.id)
+                            ],
                         },
                     })
                 distance = round(haversine_m(cluster.lat, cluster.lng, r.lat, r.lng), 1)
                 similarity = None
                 if r.embedding and cluster.centroid_embedding:
                     similarity = round(scorer.cosine(r.embedding, cluster.centroid_embedding), 4)
+                photos = [
+                    {k: v for k, v in photo.items() if k != "storage_key"}
+                    for photo in self.store.list_photos(r.id)
+                ]
                 out_members.append({
                     "id": r.id, "transcript": r.transcript,
                     "original_transcript": r.original_transcript,
@@ -628,6 +717,8 @@ class Service:
                     "distance_m": distance, "similarity": similarity,
                     "reporter": r.reporter_hash[:8],
                     "candidates": cand_out,
+                    "photos": photos,
+                    "photo_count": len(photos),
                 })
             all_gone = gone_here + [g for mid, gs in deleted_by_main.items()
                                     if any(m.id == mid for m in members) for g in gs]

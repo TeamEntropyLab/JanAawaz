@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Copy, WarningCircle } from "@phosphor-icons/react";
 import { formatDateTime } from "@/lib/format";
 import type { LocationValue, SubmitResult } from "@/lib/types";
+import { CitizenPhotoGrid } from "./CitizenPhotoGrid";
 import { useI18n } from "./Providers";
 import { StatusPill } from "./StatusPill";
 
@@ -12,9 +13,15 @@ interface SubmitSuccessProps {
   result: SubmitResult;
   pendingProcessing: boolean;
   location: LocationValue;
+  photoPreviews?: { id: string; url: string }[];
 }
 
-export function SubmitSuccess({ result, pendingProcessing, location }: SubmitSuccessProps) {
+export function SubmitSuccess({
+  result,
+  pendingProcessing,
+  location,
+  photoPreviews = [],
+}: SubmitSuccessProps) {
   const { t, lang } = useI18n();
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -107,6 +114,18 @@ export function SubmitSuccess({ result, pendingProcessing, location }: SubmitSuc
           <dd>{locationText || "—"}</dd>
         </div>
       </dl>
+
+      {photoPreviews.length ? (
+        <div style={{ marginBottom: 24 }}>
+          <p className="ref-id-label" style={{ marginBottom: 8 }}>
+            {t("report.reviewPhotosLabel")}
+          </p>
+          <CitizenPhotoGrid
+            label={t("report.reviewPhotosLabel")}
+            previews={photoPreviews}
+          />
+        </div>
+      ) : null}
 
       {isPending ? (
         <p className="note note-warn" role="status" style={{ marginBottom: 24 }}>

@@ -218,3 +218,117 @@ Refactored the officer dashboard into a clean, organized complaint-management in
 ### Verification
 - Unit tests, typecheck, production build (fonts stubbed), all migrations on local Postgres 16.
 - Not tested: real AI models (thresholds need tuning), hosted Supabase, browser walkthrough.
+
+---
+
+## 2026-12-25 — Complaint photo capture and staff photo views
+
+- **Operator:** Bikash Pandeya
+- **Model:** GitHub Copilot SDK in VS Code (model identity not exposed by runtime)
+- **Branch:** `feat/complaint-photos`
+- **Scope:** Citizen photo capture, private Supabase photo storage, officer photo views, merge/delete behavior, tests and documentation.
+
+### Summary
+- Added an optional fifth report step for camera/gallery photos with preview, retake/remove, client compression, progress, retry and a 3-photo maximum.
+- Added FastAPI photo upload and draft-delete routes. Photos are re-encoded server-side, limited to 8 MB, restricted to JPEG/PNG/WebP, resized, and stripped of EXIF/GPS metadata.
+- Added the additive `20261225001000_complaint_photos.sql` migration, `complaint_photos` metadata table and private `complaint-photos` Storage bucket.
+- Added authenticated staff photo streaming, photo counts, thumbnails, enlarged keyboard-enabled viewer, and side-by-side candidate photo review.
+- Kept photos attached to original reports across confirm merge, manual/automatic merge, unmerge and undo. Delete-duplicate removes the duplicate's photos and storage objects.
+- Public tracking and public/citizen APIs continue to exclude photo IDs, URLs, storage keys and image bytes.
+
+### Files
+- `backend/photo_service.py`
+- `backend/main.py`
+- `backend/config.py`
+- `backend/schemas.py`
+- `backend/service.py`
+- `backend/store.py`
+- `backend/requirements.txt`
+- `backend/.env.example`
+- `backend/supabase/migrations/20261225001000_complaint_photos.sql`
+- `backend/supabase/README.md`
+- `backend/tests/test_app.py`
+- `Frontend/src/components/PhotoCapture.tsx`
+- `Frontend/src/components/officer/PhotoGallery.tsx`
+- `Frontend/src/app/app/report/page.tsx`
+- `Frontend/src/components/ReportStepper.tsx`
+- `Frontend/src/components/officer/IssueQueue.tsx`
+- `Frontend/src/lib/api.ts`
+- `Frontend/src/lib/officer-api.ts`
+- `Frontend/src/lib/types.ts`
+- `Frontend/src/lib/i18n.ts`
+- `Frontend/src/app/globals.css`
+- `Frontend/.env.example`
+- `Frontend/readme.md`
+- `README.md`
+- `DEPLOYMENT.md`
+- `Agents/Agents.md`
+- `Agents/log.md`
+
+### Verification
+- `npm run typecheck` in `Frontend/`: passed.
+- `npm run build` in `Frontend/`: passed; 12 routes generated.
+- Focused photo backend tests using `backend/venv/Scripts/python.exe`: valid upload, wrong type, too large, unauthorized access, public privacy, delete-duplicate, confirm, unmerge and undo tests passed (3 selected tests).
+- Full `cd backend && python -m unittest discover tests` was also attempted; under the project virtualenv it ran 106 tests and had 4 failures: hosted Supabase env made the health test report `supabase` instead of `memory`, and 3 existing merge-threshold expectations were inconsistent with the current `rules.MERGE` values. The two focused photo tests passed.
+- The initial full-suite shell attempt used the global Python and was not valid for this repository; it was rerun with `backend/venv/Scripts/python.exe`.
+- Supabase migration was not applied to the hosted project.
+- Browser, real camera, real Supabase Storage and real AI models were not tested.
+
+### Open items
+- Abandoned draft photos need a scheduled/manual orphan cleanup policy.
+- Manager view remains out of scope; no separate manager dashboard exists, so photo review is implemented in the existing officer dashboard.
+- Delete-duplicate is configured to remove the duplicate report's photos and Storage objects.
+
+### Photo route fix — 2026-12-25
+- Added dedicated Next.js POST and DELETE handlers for `/api/proxy/complaints/photos` and `/api/proxy/complaints/photos/[photoId]`.
+- Confirmed the running backend had not exposed the new FastAPI photo route and restarted it locally on port `8001`.
+- Updated the local frontend environment to use `http://127.0.0.1:8001`; API keys were aligned without changing tracked secret values.
+- Final verification: Next.js route no longer returns `404`; it reaches FastAPI and correctly returns `401 Sign in again.` when no citizen bearer token is supplied.
+- Frontend `npm run typecheck` passed and `npm run build` passed with both dedicated photo routes included.
+
+### Camera/gallery split — 2026-12-25
+- Separated mobile photo capture from gallery selection. The camera button now uses an independent file input with `accept="image/jpeg,image/png,image/webp"` and `capture="environment"`; the gallery button uses a separate multi-select input without the capture attribute.
+- Added direct `navigator.mediaDevices.getUserMedia` camera preview with rear-camera preference, shutter capture, and cancel/permission-error states. The native capture input remains as a fallback for unsupported camera APIs or non-secure contexts.
+- Added English and Nepali labels for "Take photo" and "Choose from gallery".
+- Replaced stale Next generated route state from `.next`; frontend typecheck and production build pass afterward.
+
+### Photo 404 investigation & robustness fixes — 2026-12-25
+
+- **Operator:** Bikash Pandeya
+- **Model:** Gemini Helium (High)
+- **Branch:** `feat/complaint-photos`
+- **Root cause of `POST /api/proxy/complaints/photos 404`:** Next.js compiled and ran `Frontend/src/app/api/proxy/complaints/photos/route.ts` properly; the `404` came from the upstream backend configured in `Frontend/.env` (`API_BASE_URL=https://page-named-sponsor-appear.trycloudflare.com`), which is a remote tunnel without `/complaints/photos`. Additionally, `AI_WORKER_API_KEY` in `Frontend/.env` and `backend/.env` did not match. Left `.env` files untouched for the operator to point at the running `feat/complaint-photos` backend and align keys.
+- **Code fixes:**
+  - `backend/service.py`: Moved `bind_photos()` to run *after* `add_report()` (in `SupabaseStore`, `bind_photos()` looks up the complaint by `tracking_id`, so previously no photo could ever attach to a report in Supabase). Wrapped `bind_photos()` `StoreError` with a warning log so photo binding cannot block a saved report.
+  - `backend/main.py`: Capped `UploadFile.read()` at `config.MAX_PHOTO_BYTES + 1` to avoid unbounded memory reads.
+  - `backend/photo_service.py`: Built a clean pixel copy before re-encoding JPEG/PNG/WebP so PNG text/eXIf/ICC metadata cannot leak either.
+  - `backend/store.py`: Wrapped `SupabaseStore.delete_photo` HTTP DELETE in `try...except self._errors`, tolerated HTTP 404 from Storage when deleting metadata, and removed the artificial `"limit": 3` from `list_photos`.
+  - `Frontend/src/lib/api.ts`: Parsed FastAPI `detail` messages in `uploadComplaintPhoto()` and cleared session on `401` consistently with `request()`.
+  - `Frontend/src/components/PhotoCapture.tsx`: Cleared file input values after selection so removed files can be re-selected, attached live camera stream inside `useEffect([cameraOpen])`, tracked photo count via ref to prevent exceeding 3 on rapid selection, and displayed server `ApiError.detail` messages when available.
+  - `Frontend/src/components/officer/PhotoGallery.tsx`: Switched to `Promise.allSettled` so one failed image does not block the whole gallery, and added a `"Photo unavailable"` state.
+  - `Frontend/src/components/officer/IssueQueue.tsx`: Rendered `.candidate-photo-comparison` only when the member or candidate has at least one photo.
+  - `backend/tests/test_app.py`: Added `test_bind_photos_runs_after_add_report_and_strips_png_metadata`.
+- **Verification:**
+  - `backend/venv/Scripts/python.exe -m unittest tests.test_app.AppTests.test_photo_upload_validation_owner_and_public_privacy tests.test_app.AppTests.test_delete_duplicate_removes_its_photos tests.test_app.AppTests.test_photos_survive_confirm_unmerge_and_undo tests.test_app.AppTests.test_bind_photos_runs_after_add_report_and_strips_png_metadata -v` — 4/4 passed.
+  - Full `cd backend && venv\Scripts\python.exe -m unittest discover tests` — 108 ran, 4 pre-existing failures (`test_health_needs_no_key` sees Supabase env, and 3 merge-threshold assertions expect `0.78` while `rules.MERGE` is `0.65`).
+  - `cd Frontend && npm run typecheck && npm run build` — passed (12 routes built).
+  - Not tested: live Cloudflare tunnel endpoint, hosted Supabase migration/Storage bucket, real mobile camera walkthrough.
+
+### Citizen photo previews, Back navigation fix, and owner-only portal viewing — 2026-12-25
+
+- **Operator:** Bikash Pandeya
+- **Model:** Gemini Helium (High)
+- **Branch:** `feat/complaint-photos`
+- **Changes:**
+  - Lifted photo item state (`PhotoItem[]`) out of `PhotoCapture.tsx` into `Frontend/src/app/app/report/page.tsx` so navigating from Review back to Photos (via Back or "Edit photos") keeps all uploaded photos, previews, progress, retry, and Remove controls intact.
+  - Added a reusable `Frontend/src/components/CitizenPhotoGrid.tsx` supporting both local preview URLs and authenticated citizen photo blobs, with click-to-enlarge modal and keyboard navigation (`Escape`, `ArrowLeft`, `ArrowRight`).
+  - Added a Photos section to the Review step (with "Edit photos") and to `SubmitSuccess.tsx`.
+  - Added owner-only `GET /complaints/photos/{photo_id}` in `backend/main.py` and `backend/service.py` (returns 401 if unauthenticated, 403 for non-owners, 404 if missing; `Cache-Control: private, max-age=300`) and forwarded `GET` in `Frontend/src/app/api/proxy/complaints/photos/[photoId]/route.ts`.
+  - Included owner-scoped `photos` (without `storage_key`) and `photo_count` in `GET /complaints/mine` while leaving public `/complaints/track/{report_id}` and `/stats/public` completely free of photo data.
+  - Updated `Frontend/src/components/ComplaintList.tsx` (used on `/app` and `/app/reports`) to show photo counts and clickable compact photo thumbnails outside the `<Link>` element (valid HTML).
+  - Added English and Nepali i18n keys in `Frontend/src/lib/i18n.ts` and compact styles in `Frontend/src/app/globals.css`.
+  - Extended `test_photo_upload_validation_owner_and_public_privacy` in `backend/tests/test_app.py` to assert owner `200`, other-citizen `403`, unauthenticated `401`, `/complaints/mine` metadata, and zero `"photo"` keys in `/complaints/track/{id}` and `/stats/public`.
+- **Verification:**
+  - Backend photo tests: 4/4 passed.
+  - Frontend `npm run typecheck` and `npm run build`: passed (12 routes built).
+  - Not tested: live browser walkthrough against Supabase Storage or mobile camera.

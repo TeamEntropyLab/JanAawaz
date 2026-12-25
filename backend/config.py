@@ -45,6 +45,8 @@ CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:3
 MAX_AUDIO_BYTES = 15 * 1024 * 1024
 MAX_AUDIO_SECONDS = 180
 AUDIO_BUCKET = "complaint-audio"  # private Supabase Storage bucket (see migrations)
+MAX_PHOTO_BYTES = 8 * 1024 * 1024
+PHOTO_BUCKET = "complaint-photos"  # private Supabase Storage bucket (see migrations)
 
 
 def resolve_device() -> str:
