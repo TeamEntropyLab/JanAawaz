@@ -40,8 +40,7 @@ def get_service() -> Service:
         except StoreError as exc:
             raise ServiceError(503, "The database is not available. Try again.") from exc
         _service = Service(store, transcribe=asr_svc.transcribe, embed=embed_svc.embed,
-                           translate=translate_svc.to_english,
-                           similar=embed_svc.most_similar)
+                           translate=translate_svc.to_english)
     return _service
 
 

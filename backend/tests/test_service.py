@@ -532,7 +532,7 @@ class QueueAndStatsTests(Base):
         levels = [g["level"] for g in queue["groups"]]
         self.assertEqual(levels[0], "high")
         self.assertEqual([g["rank"] for g in queue["groups"]], list(range(1, len(levels) + 1)))
-        self.assertEqual(queue["parameters"]["auto_threshold"], 0.78)
+        self.assertEqual(queue["parameters"]["auto_threshold"], rules.MERGE["auto_threshold"])
 
     def test_status_filter_closed(self):
         submitted = self.submit()

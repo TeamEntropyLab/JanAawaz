@@ -91,10 +91,8 @@ class Service:
                  embed: Optional[Callable[[str], Optional[list[float]]]] = None,
                  translate: Optional[Callable[[str], str]] = None,
                  now: Optional[Callable[[], datetime]] = None,
-                 random: Optional[Callable[[int], str]] = None,
-                 similar: Optional[Callable] = None):
+                 random: Optional[Callable[[int], str]] = None):
         self.store = store
-        self._similar = similar  # semantic keyword fallback; None = spelling autocorrect only
         self._merge_lock = threading.RLock()  # two simultaneous submits must see each other
         self._transcribe = transcribe or (lambda data: "")
         self._embed = embed or (lambda text: None)
@@ -170,13 +168,10 @@ class Service:
     def _keywords(self) -> list[dict]:
         return self.store.list_keywords()
 
-    def _classify(self, transcript: str, keywords: Optional[list[dict]] = None) -> dict:
+    def _classify(self, transcript: str, keywords: Optional[list[dict]] = None,
+                  english: str = "") -> dict:
         keywords = self._keywords() if keywords is None else keywords
-        try:
-            return classifier.classify(transcript, keywords, self._similar)
-        except Exception as exc:  # the model is optional here; spelling rules still work
-            log.warning("Similar-meaning lookup unavailable: %s", exc)
-            return classifier.classify(transcript, keywords)
+        return classifier.classify(transcript, keywords, english)
 
     @staticmethod
     def _apply(report: Report, info: dict) -> bool:
@@ -521,7 +516,7 @@ class Service:
             report.processing_status = "pending_processing"
             self._save([report])
             return False
-        self._apply(report, self._classify(text))
+        self._apply(report, self._classify(text, english=report.text_en))
         if report.embedding is None:
             try:
                 vector = self._embed(text)
@@ -928,7 +923,7 @@ class Service:
         for r in self.store.list_reports():
             if r.status in CLOSED_STATUSES or not r.transcript:
                 continue
-            if self._apply(r, self._classify(r.transcript, keywords)):
+            if self._apply(r, self._classify(r.transcript, keywords, r.text_en)):
                 changed.append(r)
         if changed:
             self._save(changed)
@@ -1015,6 +1010,22 @@ class Service:
                 processed += 1
         return processed
 
+    def _reread(self, report: Report) -> None:
+        """A new translation may reveal the category. Never moves a report out of a merged issue."""
+        if report.status in CLOSED_STATUSES or report.processing_status != "processed":
+            return
+        with self._merge_lock:
+            if sum(r.group_id == report.group_id for r in self.store.list_reports()) != 1:
+                return
+            before = report.category
+            if not self._apply(report, self._classify(report.transcript, english=report.text_en)):
+                return
+            self._save([report])
+            if report.category != before:
+                self._auto_match(report, None, None)
+            else:
+                self._refresh(report.group_id)
+
     def translate_pending(self, limit: int = 5) -> bool:
         """Translate at most `limit` processed reports that have no English text yet."""
         did_any = False
@@ -1033,7 +1044,8 @@ class Service:
             report.text_en = text
             try:
                 self._save([report])
-            except ServiceError:
+                self._reread(report)
+            except (ServiceError, StoreError):
                 break
             did_any = True
         return did_any

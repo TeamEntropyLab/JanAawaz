@@ -13,7 +13,7 @@
     "keywords": 0.15
    },
    "auto_threshold": 0.65,
-    "review_threshold": 0.52,
+   "review_threshold": 0.52,
    "location_weights": {
     "gps": 2.0,
     "map_pin": 1.0
@@ -31,7 +31,6 @@
    "enabled": true,
    "min_length": 5,
    "two_edit_length": 9,
-   "semantic_threshold": 0.78,
    "never_correct": [
     "ago",
     "alteration",
@@ -168,7 +167,15 @@
     "शीर्षक",
     "पार्ट",
     "ग्लास",
-    "मांगी"
+    "मांगी",
+    "मेरो",
+    "हाम्रो",
+    "तपाईं",
+    "एउटा",
+    "भयो",
+    "भएको",
+    "गर्नु",
+    "गर्दा"
    ]
   }
  },
@@ -428,7 +435,13 @@
     "cylinder blast": 10,
     "forest fire": 10,
     "dadhelo": 9,
-    "डढेलो": 9
+    "डढेलो": 9,
+    "blast": 10,
+    "विस्फोट": 10,
+    "पड्कियो": 9,
+    "बम विस्फोट": 10,
+    "bomb": 10,
+    "on fire": 10
    }
   },
   "safety": {
@@ -482,7 +495,16 @@
     "lightning": 9,
     "चट्याङ": 9,
     "hailstorm": 7,
-    "cracks in ground": 8
+    "cracks in ground": 8,
+    "plane crash": 10,
+    "airplane crash": 10,
+    "airplane blast": 10,
+    "plane blast": 10,
+    "airplane explosion": 10,
+    "helicopter crash": 10,
+    "विमान दुर्घटना": 10,
+    "जहाज दुर्घटना": 10,
+    "जहाज खस्यो": 10
    }
   },
   "gas_fuel": {
@@ -539,7 +561,9 @@
     "sparking": 9,
     "short circuit": 9,
     "voltage": 6,
-    "meter box": 5
+    "meter box": 5,
+    "transformer blast": 10,
+    "ट्रान्सफर्मर पड्कियो": 10
    }
   },
   "streetlight": {
@@ -616,7 +640,8 @@
     "gutter": 5,
     "septic": 6,
     "नाली": 5,
-    "naali": 5
+    "naali": 5,
+    "ढल फुट": 7
    }
   },
   "road": {
