@@ -84,7 +84,7 @@ Backend variables (see `.env.example`; the backend loads `backend/.env` next to 
 |---|---|
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Hosted Supabase REST + storage. Leave both empty for memory mode. Secret key is server-side only. |
 | `AI_WORKER_API_KEY` | Required for every route except `/health`. If empty, the backend fails closed with 503. |
-| `OFFICER_PASSCODE` | Shared passcode for the existing real officer login endpoint. The temporary web demo login does not use it and is read-only. |
+| `OFFICER_PASSCODE` | Shared officer console passcode (MVP). |
 | `PHONE_HASH_PEPPER` | Pepper for the in-memory citizen fallback hash. |
 | `OTP_MODE` | Must be `mock` to enable the fixed development OTP `111111`. Other values return 503. |
 | `HF_TOKEN` | Hugging Face token for the gated ASR model. |
@@ -411,12 +411,8 @@ npm run build && npm run start   # production build
   adds it server-side. If `AI_WORKER_API_KEY` is empty the backend fails closed (503).
 - Citizen login (`POST /auth/verify-otp`) accepts the fixed code `111111` only when
   `OTP_MODE=mock`. Multiple valid numbers work without a prior send-OTP call.
-- The temporary web demo login (`POST /officer/demo-login`) accepts any non-empty display
-  username and grants read-only access; it is intentionally insecure and is not real officer
-  authentication.
-- The existing `POST /officer/login` uses `OFFICER_PASSCODE` and returns an officer session
-  token (12-hour expiry, rate-limited after repeated failures). This remains a shared passcode,
-  not individual staff login.
+- Officer login uses `OFFICER_PASSCODE` and returns an officer session token (12-hour expiry,
+  rate-limited after repeated failures). This is a shared passcode, not individual staff login.
 - Phone validation: `^9[678]\d{8}$`; inputs may be local, `977...`, or `+977...` and are
   normalised to `+9779XXXXXXXXX`.
 

@@ -55,15 +55,7 @@ function Explanation({ b }: { b: ScoringBreakdown }) {
   );
 }
 
-export function IssueQueue({
-  token,
-  onExpired,
-  readOnly,
-}: {
-  token: string;
-  onExpired: () => void;
-  readOnly: boolean;
-}) {
+export function IssueQueue({ token, onExpired }: { token: string; onExpired: () => void }) {
   const [queue, setQueue] = useState<Queue | null>(null);
   const [closed, setClosed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -172,7 +164,6 @@ export function IssueQueue({
         <Issue
           key={g.group_id}
           token={token}
-          readOnly={readOnly}
           group={g}
           isExpanded={expandedIssue === g.group_id}
           onToggle={() => toggleIssue(g.group_id)}
@@ -204,16 +195,14 @@ export function IssueQueue({
       <div className="queue-bar">
         <h1 className="page-title">{closed ? "Closed issues" : "Open issues"}</h1>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {!readOnly ? (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={busy}
-              onClick={() => act(() => reprocessPending(token))}
-            >
-              Retry pending AI work
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={busy}
+            onClick={() => act(() => reprocessPending(token))}
+          >
+            Retry pending AI work
+          </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setClosed(!closed)}>
             {closed ? "Show open issues" : "Show closed issues"}
           </button>
@@ -271,7 +260,6 @@ export function IssueQueue({
 interface IssueProps {
   group: Group & { pendingCandidates: number };
   token: string;
-  readOnly: boolean;
   isExpanded: boolean;
   onToggle: () => void;
   others: Group[];
@@ -478,7 +466,7 @@ function Issue(props: IssueProps) {
             {anchorReport.photos?.length ? (
               <PhotoGallery token={props.token ?? ""} reportId={anchorReport.id} photos={anchorReport.photos} />
             ) : null}
-            {anchorReport.can_undo && !props.readOnly && (
+            {anchorReport.can_undo && (
               <div className="candidate-actions">
                 <button
                   type="button"
@@ -497,9 +485,7 @@ function Issue(props: IssueProps) {
             <section className="issue-section">
               <h4 className="issue-section-title">Possible duplicate candidates</h4>
               <p className="field-hint">
-                {props.readOnly
-                  ? "These were not merged automatically. Candidate decisions are reserved for authenticated officers."
-                  : "These were not merged automatically. Merge or dismiss each one."}
+                These were not merged automatically. Merge or dismiss each one.
               </p>
               {g.members.map((member) => (
                 <div key={member.id}>
@@ -537,7 +523,7 @@ function Issue(props: IssueProps) {
                           </div>
                         </div>
                       ) : null}
-                      {c.decision === "pending" && !props.readOnly && (
+                      {c.decision === "pending" && (
                         <div className="candidate-actions">
                           <button
                             type="button"
@@ -601,7 +587,7 @@ function Issue(props: IssueProps) {
                         </p>
                         <PhotoGallery token={props.token} reportId={member.id} photos={member.photos ?? []} />
                       </div>
-                      {!props.readOnly ? <div className="merged-report-actions">
+                      <div className="merged-report-actions">
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
@@ -628,7 +614,7 @@ function Issue(props: IssueProps) {
                             Undo last move
                           </button>
                         )}
-                      </div> : null}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -637,7 +623,7 @@ function Issue(props: IssueProps) {
           )}
 
           {/* Manual Merge */}
-          {!closed && !props.readOnly && (
+          {!closed && (
             <section className="issue-section">
               <h4 className="issue-section-title">Manual Merge</h4>
               <div className="merge-controls">
@@ -670,7 +656,7 @@ function Issue(props: IssueProps) {
           )}
 
           {/* Respond to Citizens */}
-          {!props.readOnly ? <section className="issue-section">
+          <section className="issue-section">
             <h4 className="issue-section-title">Respond to Citizens</h4>
             <div className="status-controls">
               <label>
@@ -701,7 +687,7 @@ function Issue(props: IssueProps) {
                 Save status
               </button>
             </div>
-          </section> : null}
+          </section>
         </div>
       )}
     </article>

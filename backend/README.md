@@ -56,9 +56,8 @@ Public tunnel: `python start_tunnel.py` (needs `cloudflared`; see section 13 in 
 - **Public tracking:** `updated_at` is the latest `status_history.created_at`, never
   `complaints.updated_at`. Public responses exclude transcripts, phone numbers and audio paths.
 - **Fail closed:** an empty `AI_WORKER_API_KEY` makes every route except `/health` return 503.
-- **Officer demo login:** `POST /officer/demo-login` accepts any non-empty username for a
-  temporary, read-only dashboard session. It is not authentication; the existing
-  `POST /officer/login` passcode endpoint remains unchanged and write routes reject demo sessions.
+- **Officer login:** `POST /officer/login` uses the shared `OFFICER_PASSCODE`. Sessions last
+  12 hours in memory and are lost on backend restart.
 
 ## Tests
 

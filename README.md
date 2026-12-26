@@ -121,9 +121,7 @@ npm run dev
 ```
 
 Open `http://localhost:3000`. Use any valid Nepali mobile number and OTP `111111`.
-Officer demo: `http://localhost:3000/officer`; enter any non-empty username. This temporary
-hackathon login is read-only and is not real officer authentication. The backend's existing
-`POST /officer/login` passcode authentication remains available to real officer clients.
+Officer console: `http://localhost:3000/officer` with `OFFICER_PASSCODE`.
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide, including Supabase, models,
 Cloudflare Tunnel, and troubleshooting.
@@ -162,7 +160,7 @@ hosted Supabase project and do not need ML models.
 |---|---|
 | Audio retention period | Audio is stored durably in the private bucket. No automatic deletion is implemented and indefinite retention is not guaranteed. Policy is open. |
 | Phone storage vs hashing | `citizens.phone` stores raw phone numbers for the MVP. Public APIs never return them. Privacy implications are documented. |
-| Individual staff accounts | The demo UI accepts a display username and grants read-only access only. The existing backend officer login still uses `OFFICER_PASSCODE`; per-staff login is not implemented. |
+| Individual staff accounts | Officer login still uses a shared passcode (`OFFICER_PASSCODE`). Per-staff login is not implemented. |
 | Supabase seed data | Disabled in `backend/supabase/config.jsonc`; no `seed.sql` is required. Keywords are seeded by the backend. |
 | Real SMS provider | Not implemented. |
 | Production authentication | Not production-ready. |

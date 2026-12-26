@@ -14,15 +14,7 @@ import { useOfficerCall } from "./useOfficerCall";
 
 const EMPTY = { word: "", category: "safety", severity: 8 };
 
-export function KeywordEditor({
-  token,
-  onExpired,
-  readOnly,
-}: {
-  token: string;
-  onExpired: () => void;
-  readOnly: boolean;
-}) {
+export function KeywordEditor({ token, onExpired }: { token: string; onExpired: () => void }) {
   const [list, setList] = useState<Keyword[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [form, setForm] = useState<Omit<Keyword, "id">>(EMPTY);
@@ -69,11 +61,9 @@ export function KeywordEditor({
     <>
       <h1 className="page-title">Urgency keywords</h1>
       <p className="field-hint">
-        {readOnly
-          ? "Demo access is read-only. Review the urgency keywords and severity values used by the dashboard."
-          : "A report’s severity comes from its strongest keyword, plus context bonuses. Misspellings are matched automatically. Saving re-scores open reports."}
+        A report’s severity comes from its strongest keyword, plus context bonuses. Misspellings are matched automatically. Saving re-scores open reports.
       </p>
-      {!readOnly ? <form className="issue-actions" onSubmit={save}>
+      <form className="issue-actions" onSubmit={save}>
         <label>
           Keyword (English, romanised or नेपाली)
           <input
@@ -114,7 +104,7 @@ export function KeywordEditor({
             Cancel
           </button>
         ) : null}
-      </form> : null}
+      </form>
       {error ? (
         <p className="note note-error" role="alert">
           {error}
@@ -139,7 +129,7 @@ export function KeywordEditor({
               <th>Keyword</th>
               <th>Category</th>
               <th>Severity</th>
-              {!readOnly ? <th>Actions</th> : null}
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -150,7 +140,7 @@ export function KeywordEditor({
                   <td>{k.word}</td>
                   <td>{k.category}</td>
                   <td>{k.severity}</td>
-                  {!readOnly ? <td>
+                  <td>
                     <button
                       type="button"
                       className="text-link"
@@ -169,7 +159,7 @@ export function KeywordEditor({
                     >
                       {removing === k.id ? "Confirm delete" : "Delete"}
                     </button>
-                  </td> : null}
+                  </td>
                 </tr>
               ))}
           </tbody>

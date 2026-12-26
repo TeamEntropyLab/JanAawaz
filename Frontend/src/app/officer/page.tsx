@@ -9,20 +9,18 @@ import { ApiError } from "@/lib/api";
 import { officerLogin } from "@/lib/officer-api";
 
 const KEY = "ja_officer";
-const IDENTITY_KEY = "ja_officer_identity";
 const TABS = ["Queue", "Keywords", "Formulas"] as const;
 
 export default function OfficerPage() {
   const [token, setToken] = useState<string | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Queue");
   const [username, setUsername] = useState("");
-  const [officerName, setOfficerName] = useState("");
+  const [passcode, setPasscode] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     try {
       setToken(sessionStorage.getItem(KEY));
-      setOfficerName(sessionStorage.getItem(IDENTITY_KEY) || "");
     } catch {
       /* storage blocked: sign in each time */
     }
@@ -31,32 +29,27 @@ export default function OfficerPage() {
   const signOut = useCallback(() => {
     try {
       sessionStorage.removeItem(KEY);
-      sessionStorage.removeItem(IDENTITY_KEY);
     } catch {
       /* ignore */
     }
     setToken(null);
-    setOfficerName("");
   }, []);
 
   async function signIn(event: FormEvent) {
     event.preventDefault();
     setError("");
-    const identity = username.trim();
-    if (!identity) {
+    if (!username.trim()) {
       setError("Enter a username.");
       return;
     }
     try {
-      const { token: next, username: loggedInAs } = await officerLogin(identity);
+      const { token: next } = await officerLogin(passcode);
       try {
         sessionStorage.setItem(KEY, next);
-        sessionStorage.setItem(IDENTITY_KEY, loggedInAs);
       } catch {
         /* keep it in memory */
       }
-      setUsername("");
-      setOfficerName(loggedInAs);
+      setPasscode("");
       setToken(next);
     } catch (e) {
       setError((e instanceof ApiError && e.detail) || "Could not reach the service. Try again.");
@@ -84,8 +77,6 @@ export default function OfficerPage() {
                 ))}
               </nav>
               <div className="topbar-right">
-                <span>{officerName || "Officer"}</span>
-                {officerName ? <span className="field-hint">Hackathon demo · read-only</span> : null}
                 <button type="button" className="btn btn-ghost btn-sm" onClick={signOut}>
                   Sign out
                 </button>
@@ -97,7 +88,7 @@ export default function OfficerPage() {
       <main id="main" className="officer-main">
         {!token ? (
           <form className="officer-login" onSubmit={signIn}>
-            <h1 className="page-title">Officer login</h1>
+            <h1 className="page-title">Officer sign in</h1>
             <label className="field-label" htmlFor="username">
               Username
             </label>
@@ -110,19 +101,31 @@ export default function OfficerPage() {
               onChange={(e) => setUsername(e.target.value)}
               required
             />
+            <label className="field-label" htmlFor="passcode">
+              Passcode
+            </label>
+            <input
+              id="passcode"
+              className="input"
+              type="password"
+              autoComplete="current-password"
+              value={passcode}
+              onChange={(e) => setPasscode(e.target.value)}
+              required
+            />
             {error ? (
               <p className="note note-error" role="alert">
                 {error}
               </p>
             ) : null}
             <button type="submit" className="btn btn-primary">
-              Login
+              Sign in
             </button>
           </form>
         ) : tab === "Queue" ? (
-          <IssueQueue token={token} onExpired={signOut} readOnly={Boolean(officerName)} />
+          <IssueQueue token={token} onExpired={signOut} />
         ) : tab === "Keywords" ? (
-          <KeywordEditor token={token} onExpired={signOut} readOnly={Boolean(officerName)} />
+          <KeywordEditor token={token} onExpired={signOut} />
         ) : (
           <Formulas token={token} onExpired={signOut} />
         )}

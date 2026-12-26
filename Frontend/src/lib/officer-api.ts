@@ -133,11 +133,8 @@ export interface Queue {
 const post = (path: string, token: string, body?: unknown) =>
   request(path, { method: "POST", token, body });
 
-export const officerLogin = (username: string) =>
-  request<{ token: string; username: string }>("/officer/demo-login", {
-    method: "POST",
-    body: { username },
-  });
+export const officerLogin = (passcode: string) =>
+  request<{ token: string }>("/officer/login", { method: "POST", body: { passcode } });
 export const getQueue = (token: string, closed: boolean) =>
   request<Queue>(`/officer/queue?closed=${closed}`, { token });
 export const unmerge = (token: string, id: string) => post(`/officer/reports/${id}/unmerge`, token);

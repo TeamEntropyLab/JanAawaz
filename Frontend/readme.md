@@ -29,9 +29,7 @@ See `.env.example`. `API_BASE_URL` and `AI_WORKER_API_KEY` are server-side; `NEX
 ## Backend
 
 The backend is `../backend`. Routes are listed in `backend/main.py`; setup is in `../backend/README.md` and `../DEPLOYMENT.md`.
-`/officer` is the officer console. Its hackathon demo login accepts any non-empty display
-username and grants read-only dashboard access; it is not real officer authentication. The
-backend's existing passcode endpoint is separate. The location step uses Leaflet and is limited to Nepal.
+`/officer` is the officer console. The location step uses Leaflet and is limited to Nepal.
 
 ## Design system
 

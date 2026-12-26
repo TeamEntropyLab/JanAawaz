@@ -8,8 +8,6 @@ empty.
 
 Citizen routes need `Authorization: Bearer <citizen token>`. Officer routes need
 `Authorization: Bearer <officer token>`.
-Demo officer tokens are limited to dashboard reads (queue, photos, categories, and keywords);
-all officer write routes require a real officer token.
 
 ## Health
 
@@ -113,13 +111,6 @@ Public. Returns `completed`, `delayed`, `unaddressed`, `total`, `updated_at`.
 ### POST /officer/login
 Body `{"passcode": "..."}`. Returns `{"token": "..."}`. `401` wrong passcode, `429` after 10
 failures in 5 minutes. Shared MVP passcode (`OFFICER_PASSCODE`).
-
-### POST /officer/demo-login
-Body `{"username": "..."}`. Trims surrounding whitespace and rejects empty/whitespace-only
-values (`422`). Any other username is accepted without credentials or a database lookup.
-Returns `{"token": "...", "username": "..."}` with a 12-hour in-memory session. This is an
-intentionally insecure, temporary hackathon demo; its token is read-only and does not authorize
-officer actions. It is not real officer authentication.
 
 ### GET /officer/queue?closed=false
 Returns `{"groups": [...], "parameters": {...}, "generated_at": "..."}`. Open or closed

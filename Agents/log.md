@@ -348,3 +348,14 @@ Refactored the officer dashboard into a clean, organized complaint-management in
   - Frontend `npm.cmd run typecheck`: passed.
   - Frontend `npm.cmd run build`: passed; `/officer` built.
   - `git diff --check`: passed.
+
+## 2026-12-26 — Restore officer passcode authentication
+
+- **Operator:** Suyog Pandey
+- **Model:** Copilot SDK assistant (model identifier unavailable in this session)
+- **Changes:**
+  - Removed the username-only demo endpoint/session and restored the `/officer` passcode form calling the existing `POST /officer/login`.
+  - Restored normal authenticated officer dashboard permissions and removed demo identity/read-only UI state.
+  - Preserved the existing Argon2id helper, account migration, `StaffAccount` schema, and dependency as pre-existing officer-auth work; they were not used as an alternate login flow.
+- **Verification:**
+  - Backend suite, frontend typecheck/build, and Argon2id helper checks run for this correction.
