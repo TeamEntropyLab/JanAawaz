@@ -60,6 +60,10 @@ class AppTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return {"X-API-Key": KEY, "Authorization": f"Bearer {r.json()['token']}"}
 
+    def demo_officer(self, username):
+        r = self.client.post("/officer/demo-login", headers=self.headers, json={"username": username})
+        return r
+
     def submit(self, transcript="pothole near the school", **extra):
         body = {"transcript": transcript, "lat": 27.7172, "lng": 85.3240, "ward": "5",
                 "municipality": "Kathmandu", **extra}
@@ -99,6 +103,33 @@ class AppTests(unittest.TestCase):
         with patch.object(config, "OTP_MODE", ""):
             r = self.client.post("/auth/send-otp", headers=h, json={"phone": "9812345678"})
             self.assertEqual(r.status_code, 503)
+
+    def test_demo_officer_login_is_trimmed_read_only_and_does_not_replace_real_login(self):
+        for username in ("", " \t\n "):
+            response = self.demo_officer(username)
+            self.assertEqual(response.status_code, 422)
+
+        for username, expected in (("suyog", "suyog"), ("anything123", "anything123"),
+                                   ("not-in-the-database", "not-in-the-database")):
+            response = self.demo_officer(username)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["username"], expected)
+            demo_headers = {
+                **self.headers,
+                "Authorization": f"Bearer {response.json()['token']}",
+            }
+            self.assertEqual(self.client.get("/officer/queue", headers=demo_headers).status_code, 200)
+            self.assertEqual(self.client.get("/officer/categories", headers=demo_headers).status_code, 200)
+            self.assertEqual(self.client.get("/officer/keywords", headers=demo_headers).status_code, 200)
+            denied = self.client.post("/officer/groups/unknown/status", headers=demo_headers,
+                                      json={"status": "resolved", "note": ""})
+            self.assertEqual(denied.status_code, 401)
+
+        trimmed = self.demo_officer("  demo user  ")
+        self.assertEqual(trimmed.status_code, 200)
+        self.assertEqual(trimmed.json()["username"], "demo user")
+        self.assertEqual(self.client.post("/officer/login", headers=self.headers,
+                                          json={"passcode": "officer-pass"}).status_code, 200)
 
     def test_citizen_routes_require_token(self):
         r = self.client.post("/complaints", headers=self.headers,
@@ -384,6 +415,7 @@ class AppTests(unittest.TestCase):
         for path in ("/health", "/auth/send-otp", "/auth/verify-otp", "/complaints",
                      "/complaints/transcribe", "/complaints/duplicates", "/complaints/mine",
                      "/complaints/track/{report_id}", "/stats/public", "/officer/login",
+                     "/officer/demo-login",
                      "/officer/queue", "/officer/reprocess",
                      "/officer/candidates/{complaint_id}/{candidate_id}/confirm",
                      "/officer/candidates/{complaint_id}/{candidate_id}/reject",

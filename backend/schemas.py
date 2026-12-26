@@ -16,6 +16,10 @@ class Passcode(BaseModel):
     passcode: str = Field(min_length=1, max_length=200)
 
 
+class DemoOfficerLogin(BaseModel):
+    username: str
+
+
 class Draft(BaseModel):
     transcript: str = Field(max_length=5000)
     lat: Optional[float] = Field(None, ge=-90, le=90)

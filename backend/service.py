@@ -139,6 +139,16 @@ class Service:
                                  "expires": now + timedelta(hours=SESSION_HOURS)}
         return {"token": token}
 
+    def login_demo_officer(self, username: str) -> dict:
+        identity = (username or "").strip()
+        if not identity:
+            raise ServiceError(422, "Enter a username.")
+        now = self._now()
+        token = self._random(24)
+        self._sessions[token] = {"username": identity, "role": "demo_officer",
+                                 "expires": now + timedelta(hours=SESSION_HOURS)}
+        return {"token": token, "username": identity}
+
     def _session(self, token: str, role: str) -> dict:
         session = self._sessions.get(token or "")
         if not session or session["role"] != role:
@@ -153,6 +163,14 @@ class Service:
 
     def officer_session(self, token: str) -> None:
         self._session(token, "officer")
+
+    def officer_view_session(self, token: str) -> None:
+        session = self._sessions.get(token or "")
+        if not session or session["role"] not in ("officer", "demo_officer"):
+            raise ServiceError(401, "Sign in again.")
+        if session["expires"] <= self._now():
+            self._sessions.pop(token, None)
+            raise ServiceError(401, "Your session ended. Sign in again.")
 
     def _reporter(self, phone: str) -> str:
         fallback = hmac.new((config.PHONE_HASH_PEPPER or "").encode(), phone.encode(),

@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
 import config
-from schemas import Complaint, Draft, Keyword, Merge, Passcode, Phone, Status, Verify
+from schemas import Complaint, DemoOfficerLogin, Draft, Keyword, Merge, Passcode, Phone, Status, Verify
 from service import Service, ServiceError
 from services import asr_svc, embed_svc, translate_svc
 from store import MemoryStore, StoreError, SupabaseStore
@@ -71,6 +71,13 @@ def _citizen(authorization: str | None = Header(default=None)) -> str:
 def _officer(authorization: str | None = Header(default=None)) -> None:
     try:
         get_service().officer_session(_bearer(authorization))
+    except ServiceError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+
+def _officer_view(authorization: str | None = Header(default=None)) -> None:
+    try:
+        get_service().officer_view_session(_bearer(authorization))
     except ServiceError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
 
@@ -147,6 +154,11 @@ def officer_login(body: Passcode):
     return get_service().login_officer(body.passcode)
 
 
+@router.post("/officer/demo-login")
+def demo_officer_login(body: DemoOfficerLogin):
+    return get_service().login_demo_officer(body.username)
+
+
 # ------------------------------------------------------------------ public
 @router.get("/stats/public")
 def public_stats():
@@ -209,11 +221,11 @@ def mine(phone: str = Depends(_citizen)):
 
 # ------------------------------------------------------------------ officer
 @router.get("/officer/queue")
-def queue(closed: bool = False, _officer: None = Depends(_officer)):
+def queue(closed: bool = False, _officer: None = Depends(_officer_view)):
     return get_service().queue(closed)
 
 @router.get("/officer/photos/{photo_id}")
-def officer_photo(photo_id: str, _officer: None = Depends(_officer)):
+def officer_photo(photo_id: str, _officer: None = Depends(_officer_view)):
     result = get_service().officer_photo(photo_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Photo not found.")
@@ -266,7 +278,7 @@ def set_status(group_id: str, body: Status, _officer: None = Depends(_officer)):
 
 
 @router.get("/officer/categories")
-def list_categories(_officer: None = Depends(_officer)):
+def list_categories(_officer: None = Depends(_officer_view)):
     return get_service().categories()
 
 
@@ -276,7 +288,7 @@ def audit_logs(_officer: None = Depends(_officer)):
 
 
 @router.get("/officer/keywords")
-def list_keywords(_officer: None = Depends(_officer)):
+def list_keywords(_officer: None = Depends(_officer_view)):
     return get_service().list_keywords()
 
 

@@ -25,12 +25,6 @@ next-env.d.ts
 dist/
 build/
 
-# Environment variables
-.env*
-!.env.example
-
-# Deployment
-.vercel/
 
 # Testing
 coverage/

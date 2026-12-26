@@ -136,7 +136,9 @@ Applying to a hosted project requires owner authorization. Seed configuration is
    npm run dev
    ```
 
-Open `http://localhost:3000`. Officer console: `http://localhost:3000/officer`.
+Open `http://localhost:3000`. The officer console is at `http://localhost:3000/officer`; enter
+any non-empty username for the temporary, read-only hackathon demo. This is not real officer
+authentication. The backend's existing passcode endpoint remains separate.
 
 ## Testing the Complete Flow
 
@@ -144,7 +146,9 @@ Open `http://localhost:3000`. Officer console: `http://localhost:3000/officer`.
 2. **OTP verification:** Enter the development OTP `111111`. No prior send-OTP call is required in mock mode. `111111` is a demo mechanism, not production authentication.
 3. **Submit complaint:** Record or type a complaint, choose a location inside Nepal, review duplicate candidates, submit.
 4. **Save Research ID:** Keep the Research ID (`JA-XXXXXX`) that appears after submission.
-5. **Officer review:** Open officer console, review the queue, processing state, and duplicate candidates. Confirm or reject candidates; update status.
+5. **Officer demo:** Open officer console and enter any non-empty username to view the queue,
+   processing state, and duplicate candidates. The demo session is read-only and cannot confirm
+   candidates or change statuses.
 6. **Track progress:** Use the Research ID to track progress. Public activity time comes from status history, not internal AI row updates.
 
 ## Testing & Verification

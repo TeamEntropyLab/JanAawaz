@@ -14,7 +14,15 @@ import { useOfficerCall } from "./useOfficerCall";
 
 const EMPTY = { word: "", category: "safety", severity: 8 };
 
-export function KeywordEditor({ token, onExpired }: { token: string; onExpired: () => void }) {
+export function KeywordEditor({
+  token,
+  onExpired,
+  readOnly,
+}: {
+  token: string;
+  onExpired: () => void;
+  readOnly: boolean;
+}) {
   const [list, setList] = useState<Keyword[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [form, setForm] = useState<Omit<Keyword, "id">>(EMPTY);
@@ -61,9 +69,11 @@ export function KeywordEditor({ token, onExpired }: { token: string; onExpired: 
     <>
       <h1 className="page-title">Urgency keywords</h1>
       <p className="field-hint">
-        A report’s severity comes from its strongest keyword, plus context bonuses. Misspellings are matched automatically. Saving re-scores open reports.
+        {readOnly
+          ? "Demo access is read-only. Review the urgency keywords and severity values used by the dashboard."
+          : "A report’s severity comes from its strongest keyword, plus context bonuses. Misspellings are matched automatically. Saving re-scores open reports."}
       </p>
-      <form className="issue-actions" onSubmit={save}>
+      {!readOnly ? <form className="issue-actions" onSubmit={save}>
         <label>
           Keyword (English, romanised or नेपाली)
           <input
@@ -104,7 +114,7 @@ export function KeywordEditor({ token, onExpired }: { token: string; onExpired: 
             Cancel
           </button>
         ) : null}
-      </form>
+      </form> : null}
       {error ? (
         <p className="note note-error" role="alert">
           {error}
@@ -129,7 +139,7 @@ export function KeywordEditor({ token, onExpired }: { token: string; onExpired: 
               <th>Keyword</th>
               <th>Category</th>
               <th>Severity</th>
-              <th>Actions</th>
+              {!readOnly ? <th>Actions</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -140,7 +150,7 @@ export function KeywordEditor({ token, onExpired }: { token: string; onExpired: 
                   <td>{k.word}</td>
                   <td>{k.category}</td>
                   <td>{k.severity}</td>
-                  <td>
+                  {!readOnly ? <td>
                     <button
                       type="button"
                       className="text-link"
@@ -159,7 +169,7 @@ export function KeywordEditor({ token, onExpired }: { token: string; onExpired: 
                     >
                       {removing === k.id ? "Confirm delete" : "Delete"}
                     </button>
-                  </td>
+                  </td> : null}
                 </tr>
               ))}
           </tbody>

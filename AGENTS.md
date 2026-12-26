@@ -89,6 +89,7 @@ Ask the team before assuming: SMS provider, per-official login, audio retention 
 - `SUPABASE_SECRET_KEY` is server-side only. Never use `NEXT_PUBLIC_` for backend secrets.
 - `citizens.phone` stores raw phone numbers for the MVP; never return them in public responses.
 - Officer auth uses the shared `OFFICER_PASSCODE` for now.
+- The temporary `/officer` username login creates read-only demo sessions; never treat them as authenticated officers.
 - Supabase migrations must not be applied to the hosted project without owner authorization.
 - NLLB translation is CC-BY-NC 4.0 (non-commercial use only).
 

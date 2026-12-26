@@ -84,6 +84,20 @@ class Photo:
     created_at: datetime
 
 
+@dataclass
+class StaffAccount:
+    """Staff member account with authentication credentials."""
+    id: str
+    full_name: str
+    role: str  # 'operator' | 'manager'
+    active: bool
+    username: Optional[str]
+    password_hash: Optional[str]
+    password_set_at: Optional[datetime]
+    password_updated_at: Optional[datetime]
+    created_at: datetime
+
+
 class StoreError(Exception):
     """The database could not be reached or refused the request."""
 
