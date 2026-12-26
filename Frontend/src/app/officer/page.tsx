@@ -14,6 +14,7 @@ const TABS = ["Queue", "Keywords", "Formulas"] as const;
 export default function OfficerPage() {
   const [token, setToken] = useState<string | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Queue");
+  const [username, setUsername] = useState("");
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState("");
 
@@ -37,6 +38,10 @@ export default function OfficerPage() {
   async function signIn(event: FormEvent) {
     event.preventDefault();
     setError("");
+    if (!username.trim()) {
+      setError("Enter a username.");
+      return;
+    }
     try {
       const { token: next } = await officerLogin(passcode);
       try {
@@ -84,6 +89,18 @@ export default function OfficerPage() {
         {!token ? (
           <form className="officer-login" onSubmit={signIn}>
             <h1 className="page-title">Officer sign in</h1>
+            <label className="field-label" htmlFor="username">
+              Username
+            </label>
+            <input
+              id="username"
+              className="input"
+              type="text"
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+            />
             <label className="field-label" htmlFor="passcode">
               Passcode
             </label>

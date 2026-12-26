@@ -332,3 +332,30 @@ Refactored the officer dashboard into a clean, organized complaint-management in
   - Backend photo tests: 4/4 passed.
   - Frontend `npm run typecheck` and `npm run build`: passed (12 routes built).
   - Not tested: live browser walkthrough against Supabase Storage or mobile camera.
+
+## 2026-12-26 — Read-only officer demo login
+
+- **Operator:** Suyog Pandey
+- **Model:** Copilot SDK assistant (model identifier unavailable in this session)
+- **Changes:**
+  - Added a separate `POST /officer/demo-login` endpoint. It trims usernames, rejects blank values, accepts arbitrary non-empty names without a database lookup, and issues an in-memory `demo_officer` session.
+  - Kept `/officer/login` and existing Argon2id authentication helpers intact. Demo sessions can read dashboard queue, photos, categories, and keywords but cannot call officer write routes.
+  - Replaced the officer UI sign-in form with a Username field and Login button, displayed the entered identity, and made demo dashboard controls read-only.
+  - Documented the temporary demo flow and its security limitation.
+- **Verification:**
+  - Backend demo login and existing officer auth tests: 3 passed.
+  - Argon2id password hash/verify check: passed.
+  - Frontend `npm.cmd run typecheck`: passed.
+  - Frontend `npm.cmd run build`: passed; `/officer` built.
+  - `git diff --check`: passed.
+
+## 2026-12-26 — Restore officer passcode authentication
+
+- **Operator:** Suyog Pandey
+- **Model:** Copilot SDK assistant (model identifier unavailable in this session)
+- **Changes:**
+  - Removed the username-only demo endpoint/session and restored the `/officer` passcode form calling the existing `POST /officer/login`.
+  - Restored normal authenticated officer dashboard permissions and removed demo identity/read-only UI state.
+  - Preserved the existing Argon2id helper, account migration, `StaffAccount` schema, and dependency as pre-existing officer-auth work; they were not used as an alternate login flow.
+- **Verification:**
+  - Backend suite, frontend typecheck/build, and Argon2id helper checks run for this correction.

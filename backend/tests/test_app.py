@@ -100,6 +100,18 @@ class AppTests(unittest.TestCase):
             r = self.client.post("/auth/send-otp", headers=h, json={"phone": "9812345678"})
             self.assertEqual(r.status_code, 503)
 
+    def test_passcode_login_rejects_wrong_passcode_and_preserves_officer_permissions(self):
+        rejected = self.client.post("/officer/login", headers=self.headers,
+                                    json={"passcode": "wrong"})
+        self.assertEqual(rejected.status_code, 401)
+
+        officer = self.officer()
+        self.assertEqual(self.client.get("/officer/queue", headers=officer).status_code, 200)
+        self.assertEqual(self.client.get("/officer/keywords", headers=officer).status_code, 200)
+        changed = self.client.post("/officer/keywords", headers=officer,
+                                   json={"word": "auth-test", "category": "safety", "severity": 5})
+        self.assertEqual(changed.status_code, 200, changed.text)
+
     def test_citizen_routes_require_token(self):
         r = self.client.post("/complaints", headers=self.headers,
                              json={"transcript": "pothole", "lat": 27.7, "lng": 85.3})
