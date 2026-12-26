@@ -5,16 +5,17 @@ The officer console's Formulas tab shows the live values. Officers edit keywords
 
 ## 1. Category and severity
 
-Keywords are matched in three steps:
+Keywords are matched against the transcript and, separately, its English translation:
 
-1. **Exact** (with common suffixes).
+1. **Exact**, allowing grammatical endings only. A word inside a longer matched phrase is
+   dropped ("blast" inside "airplane blast").
 2. **Spelling autocorrect:** vowel-length and doubled-letter folding, then 1 edit (2 for words of
    9+ letters), same first letter, words of 5+ letters. `fuzzy.never_correct` blocks real words.
-3. **Similar meaning** (only if 1 and 2 find nothing): embedding cosine >= `semantic_threshold`.
-   This is a guess: severity is capped at the category base and the report is flagged for review.
 
-Winning category: has an urgent keyword, then weight of matches (words per phrase; meaning
-guesses count half), then severity, exact matches, file order. No match: `other`.
+There is no guessing from word similarity. A report translated after processing is classified
+again, unless it is closed or already merged.
+
+Winning category: has an urgent keyword, then weight of matches (words per phrase), then severity, exact matches, file order. No match: `other`.
 
     effective_severity = clamp(base_severity + sum(modifier_bonuses), 1, 10)
 
@@ -37,9 +38,9 @@ stay correct. Jaccard compares keywords after mapping synonyms (pothole = khaldo
 
 | Score | Action |
 | --- | --- |
-| >= 0.78 | Merge into the best cluster; audit entry with actor `auto_merge` |
-| 0.62 to < 0.78 | Keep separate, set `possible_duplicate_of`; officer merges or dismisses |
-| < 0.62 | New cluster |
+| >= 0.65 | Merge into the best cluster; audit entry with actor `auto_merge` |
+| 0.52 to < 0.65 | Keep separate, set `possible_duplicate_of`; officer merges or dismisses |
+| < 0.52 | New cluster |
 
 Exceptions that are flagged instead of merged: categories with `auto_merge: false`
 (harassment, corruption, other), and a citizen who answered "different".

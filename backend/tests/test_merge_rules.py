@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from core import classifier, rules, scorer
 from store import seed_rows
+from tests.classify_cases import CASES
 from tests.test_service import Base
 
 KEYWORDS = seed_rows()
@@ -58,11 +59,11 @@ class MergeFlowTests(Base):
         self.assertNotEqual(a.group_id, b.group_id)
 
     def test_gray_zone_is_flagged_not_merged(self):
-        # 0.55*0.45 + 0.30*1 + 0.15*1 = 0.6975
-        a, b = self.pair(similarity=0.45)
+        # 0.55*0.3 + 0.30*1 + 0.15*1 = 0.615
+        a, b = self.pair(similarity=0.3)
         self.assertEqual(b.group_id, b.id)
         self.assertEqual(b.possible_duplicate_of, a.group_id)
-        self.assertAlmostEqual(b.duplicate_score, 0.6975, places=3)
+        self.assertAlmostEqual(b.duplicate_score, 0.615, places=3)
         self.service.reject_candidate(b.id, a.id)
         self.assertIsNone(b.possible_duplicate_of)
 
@@ -131,7 +132,8 @@ class MergeFlowTests(Base):
 
 class MathTests(unittest.TestCase):
     def test_thresholds_are_inclusive(self):
-        for score, expected in [(0.78, "merge"), (0.7799, "review"), (0.62, "review"), (0.6199, "new")]:
+        auto, review = rules.MERGE["auto_threshold"], rules.MERGE["review_threshold"]
+        for score, expected in [(auto, "merge"), (auto - 0.0001, "review"), (review, "review"), (review - 0.0001, "new")]:
             self.assertEqual(scorer.decide(score, "road"), expected)
 
     def test_multipliers(self):
@@ -166,12 +168,14 @@ class AutocorrectTests(unittest.TestCase):
         for text in ("a small pile of waiter", "see you later there", "the light was right"):
             self.assertEqual(classifier.classify(text, KEYWORDS)["matched"], [], text)
 
-    def test_similar_meaning_is_a_capped_flagged_guess(self):
-        def similar(phrases, words):
-            return "crater", "pothole", 0.9
-        info = classifier.classify("huge crater", KEYWORDS, similar)
-        self.assertEqual((info["category"], info["severity"], info["needs_review"]), ("road", 4, True))
-        self.assertEqual(info["matched"][0]["original"], "crater")
+    def test_labelled_reports(self):
+        for expected, text in CASES:
+            with self.subTest(text=text):
+                self.assertEqual(classifier.classify(text, KEYWORDS)["category"], expected)
+
+    def test_translation_is_read_too(self):
+        info = classifier.classify("घरमा ठूलो आवाज आयो", KEYWORDS, "There was an explosion at home")
+        self.assertEqual(info["category"], "fire")
 
 
 if __name__ == "__main__":

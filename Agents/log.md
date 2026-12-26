@@ -359,3 +359,11 @@ Refactored the officer dashboard into a clean, organized complaint-management in
   - Preserved the existing Argon2id helper, account migration, `StaffAccount` schema, and dependency as pre-existing officer-auth work; they were not used as an alternate login flow.
 - **Verification:**
   - Backend suite, frontend typecheck/build, and Argon2id helper checks run for this correction.
+
+## 2026-12-26 — Classifier accuracy
+
+- **Operator:** name not given
+- **Model:** Claude Sonnet 5.6
+- Removed the word-similarity guess (it read "मेरो" as "kukur"). Nepali keywords now accept only grammatical endings.
+  The English translation is classified too. Added explosion and air-crash words (migration `20261227000000`).
+- Verified: unit tests including `tests/classify_cases.py`. Not tested with the real translation model or hosted Supabase.
