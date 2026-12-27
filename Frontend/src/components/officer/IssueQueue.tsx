@@ -244,7 +244,31 @@ export function IssueQueue({ token, onExpired }: { token: string; onExpired: () 
         </p>
       ) : null}
       {!queue ? (
-        <p role="status">Loading issues…</p>
+        <div className="officer-loading" role="status" aria-label="Loading issues">
+          <div className="queue-map skeleton-block" aria-hidden="true" />
+          <h2 className="queue-title"><span className="skeleton-line skeleton-line-heading" /></h2>
+          <div className="issue-skeleton-list" aria-hidden="true">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div className="issue issue-skeleton" key={index}>
+                <div className="issue-header">
+                  <div className="issue-header-main">
+                    <div className="issue-header-left">
+                      <span className="skeleton-line skeleton-line-pill" />
+                      <div className="issue-title">
+                        <span className="skeleton-line skeleton-line-title" />
+                        <span className="skeleton-line skeleton-line-meta" />
+                      </div>
+                    </div>
+                    <div className="issue-header-right">
+                      <span className="skeleton-line skeleton-line-stats" />
+                      <span className="skeleton-circle" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       ) : (
         <>
           <div className="queue-map">

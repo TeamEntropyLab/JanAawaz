@@ -115,6 +115,34 @@ export function KeywordEditor({ token, onExpired }: { token: string; onExpired: 
           {done}
         </p>
       ) : null}
+      {list.length === 0 && !error ? (
+        <div className="officer-keyword-loading" role="status" aria-label="Loading urgency keywords">
+          <span className="skeleton-line skeleton-line-search" aria-hidden="true" />
+          <div className="table-scroll" aria-hidden="true">
+            <table className="officer-table">
+              <thead>
+                <tr>
+                  <th>Keyword</th>
+                  <th>Category</th>
+                  <th>Severity</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: 5 }, (_, index) => (
+                  <tr key={index}>
+                    <td><span className="skeleton-line skeleton-line-table" /></td>
+                    <td><span className="skeleton-line skeleton-line-table skeleton-line-table-short" /></td>
+                    <td><span className="skeleton-line skeleton-line-table skeleton-line-table-number" /></td>
+                    <td><span className="skeleton-line skeleton-line-table skeleton-line-table-actions" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <>
       <input
         className="input"
         aria-label="Search keywords"
@@ -165,6 +193,8 @@ export function KeywordEditor({ token, onExpired }: { token: string; onExpired: 
           </tbody>
         </table>
       </div>
+        </>
+      )}
     </>
   );
 }

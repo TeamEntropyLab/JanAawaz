@@ -11,7 +11,22 @@ export function Formulas({ token, onExpired }: { token: string; onExpired: () =>
   useEffect(() => {
     void call(() => getQueue(token, false)).then((q) => q && setParams(q.parameters));
   }, [call, token]);
-  if (!p) return <p role="status">{error || "Loading…"}</p>;
+  if (!p) {
+    return (
+      <div className="officer-loading formulas-loading" role="status" aria-label={error || "Loading formulas"}>
+        {error ? <p className="note note-error">{error}</p> : null}
+        <h1 className="page-title"><span className="skeleton-line skeleton-line-heading" /></h1>
+        <dl className="formulas" aria-hidden="true">
+          {Array.from({ length: 10 }, (_, index) => (
+            <div key={index}>
+              <dt><span className="skeleton-line skeleton-line-formula-label" /></dt>
+              <dd><span className="skeleton-line skeleton-line-formula" /></dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    );
+  }
 
   const rows: [string, string][] = [
     ["Hard gates", "same category, open issue, inside the time window, inside the Kathmandu Valley, within the category radius"],
