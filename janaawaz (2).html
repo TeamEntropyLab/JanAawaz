@@ -483,7 +483,7 @@ html,body,#s1{background:var(--paper)}
   <div class="sheet col g g1" style="left:110px"><h2>Setup</h2><p>5 phones report<br>“garbage pile”</p><p>1 phone reports<br>a fallen naked wire, elsewhere</p></div>
   <div class="sheet col g g2" style="left:690px"><h2>Expected</h2><p>The naked wire ranks first</p><p>The garbage reports form one issue of 5</p><p>Its score is lower</p></div>
   <div class="sheet col g g3" style="left:1270px"><h2>Actual</h2><p><b>1. Naked wire</b> · high<br>score 10.0, 1 report</p><p><b>2. Sanitation</b> · low<br>score 6.25, 5 reports</p><div class="pass">PASS</div></div>
-  <ul class="g g3"><li>Merging works only in Kathmandu Valley</li><li>OTP is a mock</li><li>Officers share one passcode</li><li>No Hello Sarkar integration</li><li>NLLB licence is non-commercial</li><li>Thresholds are not calibrated on labelled data</li></ul>
+
 </section>
 
 <!-- 8 -->
@@ -545,7 +545,7 @@ function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const
 /* ---------- slide 1: area-true treemap ---------- */
 (function(){
   $("#s1h").textContent=headline();
-  $("#s1v").textContent=DATA.verified?"":"VERIFY · earlier snapshot, date not recorded";
+
   const X=600,Y=300,W=720,H=700,by=Object.fromEntries(DATA.statuses.map(s=>[s.id,s]));
   const colA=["closed","solved"],colB=["seen","unseen","proc","gap"];
   const sum=ids=>ids.reduce((a,i)=>a+by[i].n,0);
