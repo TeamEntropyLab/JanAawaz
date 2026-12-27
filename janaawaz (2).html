@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JanAawaz</title>
+<style>
+:root{--paper:#f6f2ea;--deep:#ece6da;--ink:#252b32;--muted:#58616c;--teal:#0c6e65;--dark:#1d2126;--red:#b42318;
+--serif:Georgia,"Noto Serif","Times New Roman","Noto Sans Devanagari","Nirmala UI",serif;
+--sans:system-ui,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari","Nirmala UI",sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#111316;font-family:var(--sans);color:var(--ink)}
+#stage{position:fixed;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:var(--paper)}
+.slide{position:absolute;inset:0;visibility:hidden;opacity:0;transition:opacity .5s,visibility 0s .5s;overflow:hidden;background:var(--paper)}
+.slide.on{visibility:visible;opacity:1;transition:opacity .5s}
+.dark{background:var(--dark);color:var(--paper)}
+svg{display:block;overflow:visible}
+svg text{font-family:var(--sans)}
+h1{position:absolute;left:110px;top:70px;font:700 68px/1.12 var(--serif);letter-spacing:-.5px;max-width:1700px}
+.r{opacity:0;transform:translateY(24px);transition:opacity .6s,transform .6s}
+.tag{position:absolute;font:600 24px var(--sans);color:var(--muted);border:2px solid currentColor;border-radius:4px;padding:5px 14px;z-index:5}
+.verify{color:#8a4b00;background:#ffe9b8;border:2px dashed #8a4b00;font:700 22px var(--sans);padding:4px 12px;border-radius:4px}
+button{font:600 24px var(--sans);color:var(--ink);background:var(--paper);border:2.5px solid var(--ink);border-radius:6px;padding:12px 24px;cursor:pointer;box-shadow:4px 4px 0 rgba(0,0,0,.25)}
+button:focus-visible,[data-i]:focus-visible,input:focus-visible{outline:4px solid #e8a33d;outline-offset:4px}
+.sheet{background:#fffdf8;border:2.5px solid var(--ink);box-shadow:0 18px 40px rgba(20,20,20,.18);border-radius:3px}
+.dark .sheet{color:var(--ink)}
+@keyframes rise{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+@keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes shift{0%,70%,100%{transform:rotate(0)}80%{transform:rotate(-2.5deg)}90%{transform:rotate(1deg)}}
+@keyframes steam{0%{opacity:0;transform:translateY(10px)}40%{opacity:.6}100%{opacity:0;transform:translateY(-34px)}}
+@keyframes drop{0%{transform:translateY(-1100px) rotate(-14deg)}75%{transform:translateY(14px) rotate(1.5deg)}100%{transform:none}}
+@keyframes fly{from{transform:translate(520px,-620px) rotate(24deg) scale(2.1)}to{transform:none}}
+
+/* 1 */
+#s1{background:#23272d;color:var(--paper)}
+#s1 h1{top:52px;font-size:64px}
+#s1 .total{position:absolute;left:110px;top:160px;display:flex;align-items:baseline;gap:22px;font:400 34px var(--sans);color:#cfd3d8}
+#s1 .total b{font:700 92px var(--serif);color:var(--paper);font-variant-numeric:tabular-nums;min-width:370px}
+#s1 svg{position:absolute;left:0;top:0;width:1920px;height:1080px}
+#s1.on .paperdrop{animation:drop 1s cubic-bezier(.3,.7,.3,1) both}
+.pc{transition:transform .9s cubic-bezier(.4,0,.2,1),opacity .6s}
+.pc rect{fill:#fffdf8;stroke:none;transition:fill .6s,transform .25s;transform-box:fill-box}
+.pc:hover rect{transform:translateY(-8px)}
+.pc .edge{fill:none;stroke:#252b32;stroke-width:3;opacity:0;transition:opacity .2s}
+.ge2 .pc .edge{opacity:1}
+.ge2 .pc{transform:translate(var(--dx),var(--dy))}
+.ge3 .pc rect.f{fill:var(--c);transition-delay:var(--d)}
+.lab{opacity:0;transition:opacity .5s}
+.ge3 .lab{opacity:1;transition-delay:var(--d)}
+.lab text{fill:#f6f2ea}.lab .p{font:700 46px var(--serif)}.lab .n{font-size:24px;fill:#cfd3d8}
+.lab path{fill:none;stroke:#aab0b8;stroke-width:2}
+.ge4 .pc:not(.wait),.ge4 .lab:not(.wait){opacity:.22;transition-delay:0s}
+.cut{stroke:#252b32;stroke-width:3;stroke-dasharray:1 2;stroke-dashoffset:1;opacity:0;fill:none}
+.ge2 .cut{animation:cut .5s forwards}
+@keyframes cut{0%{opacity:1;stroke-dashoffset:1}80%{opacity:1;stroke-dashoffset:0}100%{opacity:0;stroke-dashoffset:0}}
+.ge1 #s1total,.ge1.total{opacity:1}
+#s1 .total{opacity:0;transition:opacity .4s}#s1.ge1 .total{opacity:1}
+#s1 h1{opacity:0;transform:translateY(20px);transition:.6s}#s1.ge4 h1{opacity:1;transform:none}
+#s1 .foot{position:absolute;left:110px;bottom:38px;display:flex;gap:20px;align-items:center}
+#s1 .vf{position:absolute;right:60px;top:190px}
+#tip{position:absolute;pointer-events:none;background:var(--paper);color:var(--ink);border:2px solid var(--ink);padding:10px 16px;font:600 24px var(--sans);display:none;z-index:8}
+
+/* 2 */
+#s2 .scene{position:absolute;inset:0;transform-origin:960px 520px;transition:transform 1.1s cubic-bezier(.6,0,.3,1),opacity .7s .4s}
+#s2.ge1 .scene{transform:scale(2.6) translateY(-90px);opacity:0}
+#s2.on .incoming{animation:fly 1.1s cubic-bezier(.3,.6,.2,1) both}
+.breathe{animation:breathe 5s ease-in-out infinite}
+.eye{animation:blink 6s infinite;transform-box:fill-box;transform-origin:center}
+.hand{animation:shift 8s ease-in-out infinite;transform-box:fill-box;transform-origin:bottom center}
+.steam path{animation:steam 4s ease-out infinite;opacity:0}
+#s2 .pov{position:absolute;inset:0;background:#d9cbb4;opacity:0;transform:scale(.86);transition:opacity .7s,transform 1.1s,filter .7s}
+#s2.ge1 .pov{opacity:1;transform:none;transition-delay:.45s}
+#s2 .doc{position:absolute;width:520px;height:600px;top:240px;padding:46px 42px;font:400 36px/1.75 var(--sans)}
+#s2 .doc small{display:block;font:700 24px var(--sans);color:var(--muted);border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:28px}
+mark{color:inherit;background:linear-gradient(#ffe066,#ffe066) 0 70%/0% 62% no-repeat;transition:background-size .7s}
+mark.pr{background-image:linear-gradient(#f4ad9b,#f4ad9b)}
+#s2.ge2 mark{background-size:100% 62%}
+#s2 .key{position:absolute;left:110px;top:900px;display:flex;gap:40px;font-size:26px;opacity:0;transition:.5s}
+#s2.ge2 .key{opacity:1}#s2.ge3 .key{opacity:0}
+#s2 .pov .tag{left:110px;top:80px;background:var(--paper)}
+#s2.ge3 .pov{filter:blur(9px) brightness(.8);transition-delay:0s}
+#s2 .veil{position:absolute;inset:0;background:rgba(246,242,234,.82);opacity:0;transition:.7s;pointer-events:none}
+#s2.ge3 .veil{opacity:1}
+#s2 .after{position:absolute;left:110px;top:180px;opacity:0;transform:translateY(24px);transition:.6s .2s;pointer-events:none}
+#s2.ge3 .after{opacity:1;transform:none}
+#s2 .after h1{position:static;font-size:104px;margin-bottom:80px}
+#s2 .after li{list-style:none;font:400 46px var(--serif);padding:30px 0;border-top:2px solid var(--ink);width:1200px}
+
+/* 3 */
+#s3 .who{position:absolute;left:110px;top:180px;font-size:32px;color:var(--muted)}
+#s3 .lane{position:absolute;left:110px;font:700 36px var(--serif)}
+#s3 .box{position:absolute;padding:18px 22px;font:600 28px/1.35 var(--sans);text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center}
+#s3 .g1,#s3 .g2,#s3 .g3,#s3 .g4,#s3 .g5{opacity:0;transform:translateX(-30px);transition:.6s}
+#s3.ge1 .g1,#s3.ge2 .g2,#s3.ge3 .g3,#s3.ge3 .g4{opacity:1;transform:none}
+#s3 .nb{transition:opacity .6s,transform .9s}
+#s3 .note{position:absolute;left:110px;bottom:40px;font-size:24px;color:var(--muted)}
+
+/* 4 */
+#s4 .station{position:absolute;top:300px;width:370px;height:330px;padding:34px;transition:transform .6s,opacity .6s;opacity:.38}
+#s4 .station h2{font:700 40px var(--serif);margin-bottom:26px}
+#s4 .st2,#s4 .st4{top:440px}#s4 .st1,#s4 .st3{rotate:-1.5deg}#s4 .st2,#s4 .st4{rotate:1.5deg}
+#s4 .station p{font-size:28px;line-height:1.4}
+#s4.ge1 .st1,#s4.ge2 .st2,#s4.ge3 .st3,#s4.ge4 .st4{opacity:1;transform:translateY(-22px)}
+#s4 .acts{position:absolute;left:110px;top:850px;display:flex;gap:28px;align-items:center}
+
+/* 5 */
+.dark .tag{color:#aab0b8}
+#s5 h1{font-size:60px;top:56px}
+#s5 .lbl{position:absolute;font:700 30px var(--serif)}
+.chip{position:absolute;border:2.5px solid #252b32;border-radius:6px;padding:14px 8px;text-align:center;font:600 25px/1.3 var(--sans);height:104px;display:flex;flex-direction:column;justify-content:center}
+.chip b{font:700 28px var(--serif);color:#0c6e65}
+#s5 .g1,#s5 .g2,#s5 .g3{opacity:0;transform:translateX(-24px);transition:.55s}
+#s5.ge1 .g1,#s5.ge2 .g2{opacity:1;transform:none}
+#s5.ge3 .g3{opacity:1;transform:none}
+#s5 .calc{position:absolute;left:1270px;top:190px;width:560px;height:820px;padding:36px}
+#s5 .calc h2{font:700 34px var(--serif);margin-bottom:8px}
+#s5 .calc label{display:block;font:600 25px var(--sans);margin-top:30px}
+#s5 .calc label output{float:right;font-variant-numeric:tabular-nums}
+#s5 input[type=range]{width:100%;margin-top:10px;accent-color:var(--teal);height:32px}
+#score{font:700 110px var(--serif);margin-top:26px;font-variant-numeric:tabular-nums}
+#meter{position:relative;height:22px;border:2px solid var(--ink);margin-top:8px}
+#meter i{position:absolute;left:0;top:0;bottom:0;background:var(--teal);transform-origin:left;width:100%;transition:transform .2s}
+#meter s{position:absolute;top:-10px;bottom:-10px;width:3px;background:var(--ink)}
+#verdict{font:700 34px var(--sans);margin-top:52px}
+
+/* 6 */
+.node{position:absolute;padding:24px;text-align:center;cursor:pointer;display:flex;flex-direction:column;justify-content:center;font-size:25px;line-height:1.4;transition:transform .25s}
+.node:hover{transform:translateY(-8px)}
+.node b{font:700 34px var(--serif);display:block;margin-bottom:8px}
+.node.sel{outline:6px solid #0c6e65}
+#why{position:absolute;left:110px;top:730px;width:1700px;font:400 34px/1.4 var(--serif);min-height:60px;color:#0c6e65}
+#dot{position:absolute;width:30px;height:30px;margin:-15px;border-radius:50%;background:#ffd166;border:3px solid var(--ink);left:0;top:0;opacity:0}
+#s6 .res{position:absolute;left:110px;top:860px;display:flex;align-items:center;gap:26px;font:700 30px var(--sans)}
+#s6 .res span{border:2.5px solid #aab0b8;border-radius:6px;padding:20px 28px;opacity:0;transform:translateX(-30px);transition:.55s;transition-delay:var(--d)}
+#s6.ge2 .res span{opacity:1;transform:none}
+
+/* 7 */
+#s7 .col{position:absolute;top:240px;width:540px;height:450px;padding:34px}
+#s7 .col h2{font:700 36px var(--serif);border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:24px}
+#s7 .col p{font-size:29px;line-height:1.5;margin-bottom:16px}
+#s7 .pass{position:absolute;right:30px;bottom:26px;border:7px solid #2e7d4f;color:#2e7d4f;font:800 58px var(--sans);padding:4px 24px;transform:rotate(-7deg)}
+#s7 .g{opacity:0;transform:translateY(30px);transition:.55s}
+#s7.ge1 .g1,#s7.ge2 .g2,#s7.ge3 .g3{opacity:1;transform:none}
+#s7 ul{position:absolute;left:110px;top:760px;columns:2;column-gap:70px;width:1700px;list-style:none;font-size:30px;line-height:1.3}
+#s7 li{padding:14px 0;border-top:2px solid var(--ink);break-inside:avoid}
+#s7 .meta{position:absolute;left:110px;top:172px;font-size:24px;color:var(--muted)}
+
+/* 8 */
+#s8 .third{position:absolute;top:90px;width:560px;height:430px;padding:36px;transition:transform 1s cubic-bezier(.4,0,.2,1),opacity .7s}
+#s8 .third h2{font:700 40px var(--serif)}
+#s8 .third h3{font:600 24px var(--sans);color:var(--teal);margin:8px 0 26px}
+#s8 .third p{font-size:29px;line-height:1.4;padding:16px 0;border-top:2px solid var(--ink)}
+#s8.on .t1{animation:j1 1s both}#s8.on .t3{animation:j3 1s both}#s8.on .t2{animation:rise .8s both}
+@keyframes j1{from{opacity:0;transform:translateX(-260px) rotate(-5deg)}}
+@keyframes j3{from{opacity:0;transform:translateX(260px) rotate(5deg)}}
+#tl{position:absolute;left:110px;top:560px;opacity:0;transition:.6s}#s8.ge1 #tl{opacity:1}
+#s8.ge2 .t1{transform:translate(560px,0) scale(.3);opacity:0}#s8.ge2 .t2{transform:scale(.3);opacity:0}#s8.ge2 .t3{transform:translate(-560px,0) scale(.3);opacity:0}
+#s8.ge2 .third{animation:none}#s8.ge2 #tl{opacity:0}
+#s8 .final{position:absolute;left:260px;top:120px;width:1400px;height:840px;padding:110px;opacity:0;transform:scale(.9);transition:.8s .5s;pointer-events:none}
+#s8.ge2 .final{opacity:1;transform:none}
+#s8 .final h1{position:static;font-size:80px;line-height:1.2}
+#s8 .final .bar{display:flex;height:30px;margin:70px 0 56px;border:2.5px solid var(--ink)}
+#s8 .final .bar i{display:block;height:100%;transform:translate(var(--x),var(--y)) rotate(var(--a));transition:transform 1.1s cubic-bezier(.4,0,.2,1) .9s;outline:1.5px solid var(--ink)}
+#s8.ge2 .final .bar i{transform:none}
+#s8 .final p{font:400 38px var(--serif)}#s8 .final p b{font-size:52px;display:block;margin-bottom:6px;color:var(--teal)}
+
+/* overlays */
+.overlay{position:absolute;inset:0;background:rgba(17,19,22,.92);z-index:20;display:none;align-items:center;justify-content:center}
+.overlay.open{display:flex}
+.panel{width:1600px;max-height:980px;background:var(--paper);color:var(--ink);padding:56px 64px;position:relative;border-radius:4px}
+.panel .x{position:absolute;right:24px;top:24px}
+.panel h2{font:700 46px var(--serif);margin-bottom:28px;max-width:1300px}
+.panel table{width:100%;border-collapse:collapse;font-size:28px}
+.panel td,.panel th{padding:11px 8px;border-bottom:1.5px solid #c9c1b0;text-align:left}
+.panel td.num,.panel th.num{text-align:right;font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:22px;height:22px;margin-right:12px;vertical-align:-3px;border:1.5px solid var(--ink)}
+#qabody p{font:400 40px/1.5 var(--serif);max-width:1450px}
+#qabody code{display:block;font:500 26px ui-monospace,Consolas,monospace;color:var(--teal);margin-top:34px}
+.qnav{display:flex;gap:16px;margin-top:44px;align-items:center;font-size:24px;color:var(--muted)}
+#drop{width:1280px;height:720px;border:5px dashed #8a4b00;display:flex;flex-direction:column;gap:28px;align-items:center;justify-content:center;font-size:32px;text-align:center}
+#vid{width:1400px;max-height:850px;background:#000}
+#notes{position:absolute;left:60px;right:60px;bottom:30px;background:rgba(17,19,22,.95);color:#fff;padding:28px 36px;font:400 30px/1.45 var(--sans);z-index:30;display:none;border-radius:6px}
+#timer{position:absolute;right:22px;top:16px;font:700 30px ui-monospace,Consolas,monospace;z-index:25;background:rgba(255,255,255,.9);color:var(--ink);padding:4px 12px;border-radius:4px;display:none}
+#timer.warn{background:#ffd166}#timer.over{background:var(--red);color:#fff}
+#laser{position:absolute;inset:0;z-index:40;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.001s!important;transition-delay:0s!important}}
+
+/* desk and officer view */
+#s2 .scene,#s2 .pov{background:#efece3}
+#s2 .pov{background:#d9cbb4}
+#s2.ge1 .scene{transform:scale(1.75) translateY(-10%)}
+@keyframes paperLand{0%{transform:translate(60px,-210px) rotate(-18deg);opacity:0}65%{transform:translate(0,6px) rotate(3deg);opacity:1}100%{transform:none}}
+#s2.on #landing-paper{animation:paperLand 1.15s cubic-bezier(.22,1,.36,1) .25s both}
+@keyframes handTap{0%,100%{transform:none}45%{transform:translateY(-4px) rotate(-2.5deg)}60%{transform:translateY(1px) rotate(1deg)}80%{transform:translateY(-2px) rotate(-1deg)}}
+@keyframes headScan{0%,100%{transform:none}50%{transform:translateX(3px) rotate(2.2deg)}}
+#officer-hand-right{transform-origin:485px 255px;animation:handTap 2.4s ease-in-out infinite}
+#officer-head{transform-origin:450px 145px;animation:headScan 4.5s ease-in-out infinite}
+.pov-connect-line{clip-path:inset(0 100% 0 0);transition:clip-path .9s}
+.pov-stamp{opacity:0;transition:opacity .4s .8s}
+#s2.ge2 .pov-connect-line{clip-path:inset(-10px)}#s2.ge2 .pov-stamp{opacity:1}
+/* paper */
+@keyframes gentleFloat{50%{transform:translateY(-6px)}}
+#s1.on .float{animation:gentleFloat 4.2s ease-in-out 1s infinite}
+#s1.ge2 .float{animation:none}
+.form{pointer-events:none;transition:opacity .4s}.ge2 .form{opacity:0}
+.lab path{stroke-dasharray:600;stroke-dashoffset:600;transition:stroke-dashoffset .75s;transition-delay:inherit}
+.ge3 .lab path{stroke-dashoffset:0}
+/* cream theme everywhere */
+html,body,#s1{background:var(--paper)}
+#s1,#s1 .total b{color:var(--ink)}#s1 .total{color:var(--muted)}
+.lab text{fill:var(--ink)}.lab .n{fill:var(--muted)}
+.chip,.res span{background:#fffdf8;border-color:var(--ink)!important;box-shadow:0 10px 24px rgba(20,20,20,.14)}
+.flow{fill:none;stroke:var(--teal);stroke-width:6;stroke-dasharray:12 12;animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-24}}
+/* team */
+#s8 .third{top:330px;height:450px}
+#s8 .lead{position:absolute;left:110px;top:200px;font:400 32px var(--sans);color:var(--muted)}
+#s8 .third h3{color:var(--teal)}
+#s8 .third p{font-size:30px;line-height:1.45}
+#s8 .pipe{position:absolute;left:110px;top:850px;width:1700px;padding:30px 36px;display:flex;justify-content:space-between;font:600 28px var(--sans);opacity:0;transition:.6s}
+#s8.ge1 .pipe{opacity:1}#s8.ge2 .pipe,#s8.ge2 .lead,#s8.ge2>h1{opacity:0}
+#laser-dot{position:fixed;left:-99px;top:-99px;width:14px;height:14px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 8px 3px rgba(239,68,68,.85),0 0 22px 8px rgba(239,68,68,.35);transform:translate(-50%,-50%);pointer-events:none;z-index:99999;opacity:0}
+.laser-active #laser-dot{opacity:1}.laser-active,.laser-active *{cursor:none!important}
+@media(prefers-reduced-motion:reduce){.flow,#officer-head,#officer-hand-right,#s1.on .float{animation:none!important}}
+#s5 span[style*="background:#"]{color:#fff}
+
+#s8 .third{width:650px;height:200px;padding:18px 28px}
+#s8 .t1{top:245px}#s8 .t2{top:465px}#s8 .t3{top:685px}
+#s8 .third h2{font-size:34px;margin:0}#s8 .third h3{font-size:24px;margin:2px 0 8px}
+#s8 .third ul{list-style:none;font-size:25px;line-height:1.55}
+#s8 .third li::before{content:"●";color:var(--teal);font-size:16px;margin-right:12px}
+#s8 .tracks{position:absolute;left:0;top:0;fill:none;stroke-width:6;pointer-events:none}
+#s8 .tracks path{stroke-dasharray:1 1;stroke-dashoffset:1;transition:stroke-dashoffset 1s}
+#s8.ge1 .tracks path{stroke-dashoffset:0}
+#s8 .logo{position:absolute;left:1440px;top:515px;font:700 84px/1 var(--serif);opacity:0;transition:opacity .6s .7s}
+#s8 .logo span{color:var(--teal)}#s8 .logo small{display:block;font:400 25px var(--sans);color:var(--muted);margin-top:18px}
+#s8 .shared{position:absolute;left:110px;top:935px;font:400 28px var(--sans);border-left:6px solid var(--teal);padding:8px 20px}
+#s8.ge1 .logo{opacity:1}
+#s8.ge2 .third,#s8.ge2 .tracks,#s8.ge2 .logo,#s8.ge2 .shared,#s8.ge2>h1{opacity:0;transition-delay:0s}
+/* highlighter */
+.hl{transform-box:fill-box;transform-origin:left;transform:scaleX(0);transition:transform .6s .3s}
+#s2.ge2 .hl{transform:none}
+.hkey{position:absolute;left:110px;bottom:90px;display:flex;gap:40px;font:600 28px var(--sans);opacity:0;transition:opacity .5s}
+.hkey span{padding:4px 10px}#s2.ge2 .hkey{opacity:1}
+#s8 .logo{left:1420px}#s8 .logo small{font-size:22px}#s8 .tracks circle{opacity:0;transition:opacity .4s}#s8.ge1 .tracks circle{opacity:1}
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- 1 -->
+<section class="slide" id="s1" data-beats="5">
+  <h1 id="s1h"></h1>
+  <div class="total"><b id="count">0</b> complaints registered with Hello Sarkar</div>
+  <svg viewBox="0 0 1920 1080"><g class="paperdrop"><g class="float" id="treemap"></g></g></svg>
+  <div class="foot"><button id="databtn">All official data</button></div>
+  <div class="vf verify" id="s1v"></div>
+</section>
+
+<!-- 2 -->
+<section class="slide" id="s2" data-beats="4">
+  <div class="scene"><svg viewBox="0 0 900 440" width="1920" height="1080">
+          <!-- Wall & Window backdrop -->
+          <rect x="0" y="0" width="900" height="300" fill="#ECE8DE"/>
+          <rect x="60" y="36" width="160" height="170" fill="#F8F6F0" stroke="#D1C9B8" stroke-width="2"/>
+          <line x1="140" y1="36" x2="140" y2="206" stroke="#D1C9B8" stroke-width="2"/>
+          <line x1="60" y1="121" x2="220" y2="121" stroke="#D1C9B8" stroke-width="2"/>
+          <!-- Office Sign -->
+          <rect x="640" y="54" width="190" height="44" rx="2" fill="#252b32"/>
+          <text x="735" y="81" text-anchor="middle" style="font-family:var(--sans)" font-size="12" fill="#FFFDF9">GRIEVANCE DESK #04</text>
+
+          <!-- Officer Body -->
+          <g id="officer-body">
+            <!-- Chair back -->
+            <rect x="372" y="135" width="156" height="145" rx="14" fill="#3E3B36"/>
+            <!-- Shoulders / Suit -->
+            <path d="M355,275 C355,212 395,198 450,198 C505,198 545,212 545,275 Z" fill="#2B3646"/>
+            <!-- Collar & Tie -->
+            <polygon points="434,198 450,224 466,198" fill="#FFFDF9"/>
+            <polygon points="446,216 454,216 457,260 450,268 443,260" fill="#B91C1C"/>
+            <!-- Head (subtle idle scan) -->
+            <g id="officer-head">
+              <circle cx="450" cy="148" r="34" fill="#D9A882"/>
+              <path d="M416,144 C416,112 484,112 484,144 C478,128 424,128 416,144 Z" fill="#23211E"/>
+              <!-- Glasses -->
+              <rect x="427" y="144" width="18" height="12" rx="2" fill="none" stroke="#161615" stroke-width="2"/>
+              <rect x="455" y="144" width="18" height="12" rx="2" fill="none" stroke="#161615" stroke-width="2"/>
+              <line x1="445" y1="150" x2="455" y2="150" stroke="#161615" stroke-width="2"/>
+              <!-- Eyes looking down at desk -->
+              <circle cx="436" cy="151" r="2" fill="#161615"/>
+              <circle cx="464" cy="151" r="2" fill="#161615"/>
+              <!-- Tired brow -->
+              <path d="M442,167 Q450,164 458,167" fill="none" stroke="#8C5E3C" stroke-width="2"/>
+            </g>
+          </g>
+
+          <!-- Wooden Desk Surface -->
+          <polygon points="90,265 810,265 860,440 40,440" fill="#B9966E" stroke="#8F6E48" stroke-width="2"/>
+          <rect x="40" y="420" width="820" height="20" fill="#8F6E48"/>
+
+          <!-- Left Stack of Old Files -->
+          <g transform="translate(150, 225)">
+            <rect x="0" y="42" width="120" height="16" fill="#D6C7A9" stroke="#8C7E65"/>
+            <rect x="4" y="26" width="118" height="16" fill="#E3D7BF" stroke="#8C7E65"/>
+            <rect x="-2" y="10" width="122" height="16" fill="#C9B794" stroke="#8C7E65"/>
+            <rect x="6" y="-6" width="114" height="16" fill="#D9534F" opacity="0.85"/>
+            <text x="63" y="5" text-anchor="middle" style="font-family:var(--sans)" font-size="9" fill="#fff">PENDING FILES</text>
+          </g>
+
+          <!-- Right Desk Lamp / Mug -->
+          <rect x="705" y="242" width="32" height="36" rx="4" fill="#1E7A4C"/>
+          <path d="M737,250 C748,250 748,268 737,268" fill="none" stroke="#1E7A4C" stroke-width="4"/>
+
+          <!-- 2 Existing Complaints on Desk -->
+          <polygon points="315,295 430,290 420,375 300,378" fill="#FFFDF9" stroke="#B5AD9E" stroke-width="1.5"/>
+          <line x1="326" y1="312" x2="410" y2="309" stroke="#D8D2C5" stroke-width="3"/>
+          <line x1="324" y1="328" x2="404" y2="325" stroke="#D8D2C5" stroke-width="3"/>
+          <line x1="322" y1="344" x2="388" y2="342" stroke="#D8D2C5" stroke-width="3"/>
+
+          <polygon points="455,292 572,296 584,380 464,376" fill="#FFFDF9" stroke="#B5AD9E" stroke-width="1.5"/>
+          <line x1="472" y1="312" x2="554" y2="314" stroke="#D8D2C5" stroke-width="3"/>
+          <line x1="474" y1="328" x2="550" y2="330" stroke="#D8D2C5" stroke-width="3"/>
+          <line x1="476" y1="344" x2="532" y2="346" stroke="#D8D2C5" stroke-width="3"/>
+
+          <!-- 3rd Complaint Paper landing from Slide 1 -->
+          <g id="landing-paper">
+            <polygon points="392,316 508,312 518,396 398,402" fill="#FFFDF9" stroke="#B91C1C" stroke-width="2"/>
+            <rect x="410" y="328" width="54" height="6" fill="#D9534F"/>
+            <line x1="410" y1="346" x2="494" y2="344" stroke="#C8C1B2" stroke-width="3"/>
+            <line x1="412" y1="362" x2="492" y2="360" stroke="#C8C1B2" stroke-width="3"/>
+            <line x1="414" y1="378" x2="474" y2="376" stroke="#C8C1B2" stroke-width="3"/>
+          </g>
+
+          <!-- Officer Hands (Right hand animates when paused) -->
+          <ellipse cx="362" cy="285" rx="22" ry="13" fill="#D9A882" stroke="#A67956" stroke-width="1.5"/>
+          <g id="officer-hand-right">
+            <ellipse cx="536" cy="286" rx="22" ry="13" fill="#D9A882" stroke="#A67956" stroke-width="1.5"/>
+            <line x1="528" y1="285" x2="558" y2="274" stroke="#161615" stroke-width="3" stroke-linecap="round"/>
+          </g>
+
+          
+        </svg></div>
+  <div class="pov"><svg viewBox="0 0 900 440" width="1920" height="1080">
+          <!-- Desk wood grain lines -->
+          <line x1="0" y1="70" x2="900" y2="70" stroke="#B69E7C" stroke-width="1"/>
+          <line x1="0" y1="190" x2="900" y2="190" stroke="#B69E7C" stroke-width="1"/>
+          <line x1="0" y1="320" x2="900" y2="320" stroke="#B69E7C" stroke-width="1"/>
+
+          
+
+          <!-- Paper 1 (Nepali) -->
+          <g transform="translate(55, 68) rotate(-3)">
+            <rect x="0" y="0" width="235" height="215" rx="2" fill="#FFFDF9" stroke="#B5AD9E" stroke-width="1.5"/>
+            <text x="18" y="28" style="font-family:var(--sans)" font-size="10" fill="#B91C1C" font-weight="700">NEPALI</text>
+            <line x1="18" y1="38" x2="217" y2="38" stroke="#E5DFD3"/>
+            <text x="18" y="72" style="font-family:var(--sans)" font-size="16" font-weight="700" fill="#161615">वडा ४ को मुख्य बाटोमा</text>
+            <text x="18" y="98" style="font-family:var(--sans)" font-size="16" font-weight="700" fill="#161615">ठूलो खाल्डो छ।</text>
+            <text x="18" y="132" style="font-family:var(--sans)" font-size="13" fill="#57554F">पानी जमेर हिँड्नै गाह्रो भयो।</text>
+            
+          </g>
+
+          <!-- Paper 2 (English) -->
+          <g transform="translate(332, 62) rotate(1.2)">
+            <rect x="0" y="0" width="235" height="215" rx="2" fill="#FFFDF9" stroke="#B5AD9E" stroke-width="1.5"/>
+            <text x="18" y="28" style="font-family:var(--sans)" font-size="10" fill="#B91C1C" font-weight="700">ENGLISH</text>
+            <line x1="18" y1="38" x2="217" y2="38" stroke="#E5DFD3"/>
+            <text x="18" y="72" style="font-family:var(--sans)" font-size="15.5" font-weight="700" fill="#161615">Broken road &amp; deep</text>
+            <text x="18" y="96" style="font-family:var(--sans)" font-size="15.5" font-weight="700" fill="#161615">pothole at Ward 4</text>
+            <text x="18" y="120" style="font-family:var(--sans)" font-size="15.5" font-weight="700" fill="#161615">main chowk.</text>
+            <text x="18" y="150" style="font-family:var(--sans)" font-size="12.5" fill="#57554F">Waterlogged after rain.</text>
+            
+          </g>
+
+          <!-- Paper 3 (Voice / Romanized) -->
+          <g transform="translate(612, 72) rotate(3)">
+            <rect x="0" y="0" width="235" height="215" rx="2" fill="#FFFDF9" stroke="#B91C1C" stroke-width="2"/>
+            <text x="18" y="28" style="font-family:var(--sans)" font-size="10" fill="#B91C1C" font-weight="700">VOICE</text>
+            <line x1="18" y1="38" x2="217" y2="38" stroke="#E5DFD3"/>
+            <text x="18" y="72" style="font-family:var(--sans)" font-size="15" font-weight="700" fill="#161615">“Ward 4 ko bato</text>
+            <text x="18" y="96" style="font-family:var(--sans)" font-size="15" font-weight="700" fill="#161615">bigriyeko 2 hafta</text>
+            <text x="18" y="120" style="font-family:var(--sans)" font-size="15" font-weight="700" fill="#161615">bhayo, accident huna</text>
+            <text x="18" y="144" style="font-family:var(--sans)" font-size="15" font-weight="700" fill="#161615">lagyo.”</text>
+            
+          </g>
+
+          <!-- Animated Red Connector Linking All 3 -->
+          <path class="pov-connect-line" d="M 175 288 C 175 340, 450 320, 450 284 C 450 320, 725 340, 725 292" fill="none" stroke="#B91C1C" stroke-width="3" stroke-dasharray="8 6"/>
+
+          <!-- Stamp -->
+          <g class="pov-stamp">
+            <rect x="245" y="346" width="410" height="52" rx="3" fill="#FFFDF9" stroke="#B91C1C" stroke-width="3"/>
+            <text x="450" y="378" text-anchor="middle" style="font-family:var(--sans)" font-size="17" font-weight="700" fill="#B91C1C">
+              ALL 3 ARE THE EXACT SAME ISSUE
+            </text>
+          </g>
+        </svg><div class="tag" style="left:60px;top:50px">Illustrative example</div><div class="hkey"><span style="background:#ffe066">same place</span><span style="background:#f6ac9c">same problem</span></div></div>
+  <div class="veil"></div>
+  <div class="after"><h1>Same pothole. Three files.</h1><ul><li>Repeat reports get read again and again.</li><li>Urgent ones get buried.</li><li>The citizen waits without knowing why.</li></ul></div>
+</section>
+
+<!-- 3 -->
+<section class="slide" id="s3" data-beats="4">
+  <h1>We solve the pile, not just the form.</h1>
+  <p class="who">Sita, shopkeeper. The road outside floods. (illustrative)</p>
+  <div class="lane g1" style="top:300px">Today</div>
+  <div class="sheet box g1" style="left:110px;top:370px;width:330px;height:150px">She calls, messages<br>or types</div>
+  <div class="sheet box g1" style="left:560px;top:350px;width:300px;height:110px;transform-origin:left">Her file</div>
+  <div class="sheet box g1" style="left:900px;top:420px;width:300px;height:110px">Neighbour's file</div>
+  <div class="sheet box g1" style="left:1240px;top:340px;width:300px;height:110px">Another file</div>
+  <div class="lane g2" style="top:610px;color:var(--teal)">With JanAawaz</div>
+  <div class="sheet box g2" style="left:110px;top:690px;width:330px;height:150px">She speaks it<br><span style="font-weight:400">“बाटोमा खाल्डो छ”</span></div>
+  <div class="sheet box g2" style="left:560px;top:690px;width:360px;height:150px">Related reports<br>group together</div>
+  <div class="sheet box g3" style="left:1040px;top:670px;width:360px;height:190px;border-color:var(--teal);border-width:5px;box-shadow:14px 14px 0 -3px #fffdf8,14px 14px 0 0 var(--teal)">Officer sees<br>one issue, many voices</div>
+  <div class="sheet box g4" style="left:1500px;top:690px;width:310px;height:150px">She follows one<br>Research ID<br><span style="color:var(--teal)">JA-XXXXXX</span></div>
+  <svg class="g2" style="position:absolute;left:0;top:0" width="1920" height="1080" fill="none" stroke="#0c6e65" stroke-width="5"><path d="M440 765H545m-18-14 18 14-18 14M920 765h105m-18-14 18 14-18 14"/></svg>
+  <svg class="g3" style="position:absolute;left:0;top:0" width="1920" height="1080" fill="none" stroke="#0c6e65" stroke-width="5"><path d="M1400 765h85m-18-14 18 14-18 14"/></svg>
+  <p class="note">Hello Sarkar already gives ticket numbers and status lookup. JanAawaz complements it and is not integrated with it.</p>
+</section>
+
+<!-- 4 -->
+<section class="slide" id="s4" data-beats="5">
+  <h1>One voice note, followed to the end.</h1>
+  <div class="tag" style="left:110px;top:180px">Live demo</div>
+  <svg style="position:absolute;left:0;top:0" width="1920" height="1080" fill="none" stroke="#0c6e65" stroke-width="5" stroke-dasharray="14 12"><path d="M480 440C520 440 510 580 550 580M920 580C960 580 950 440 990 440M1360 440C1400 440 1390 580 1430 580"/></svg>
+  <div class="sheet station st1" style="left:110px"><h2>1. Report</h2><p>Speak in Nepali.<br>Pin the place.<br>Get a <b>JA-</b> ID.</p></div>
+  <div class="sheet station st2" style="left:550px"><h2>2. Officer queue</h2><p>It joins the earlier pothole report.</p></div>
+  <div class="sheet station st3" style="left:990px"><h2>3. Update status</h2><p>One change covers the whole issue.</p></div>
+  <div class="sheet station st4" style="left:1430px"><h2>4. Track</h2><p>Search the ID again. See the new status.</p></div>
+  <div class="acts"><button id="livebtn">Open live app</button><button id="vidbtn">Play backup video (V)</button><span class="verify" id="s4v"></span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide" id="s5" data-beats="4">
+  <h1>AI reads the words. Transparent math decides.</h1>
+  <div class="sheet" style="position:absolute;left:110px;top:180px;width:290px;padding:14px 18px;font-size:24px">बाटोमा खाल्डो</div>
+  <div class="sheet" style="position:absolute;left:430px;top:180px;width:290px;padding:14px 18px;font-size:24px">bato ma khaldo</div>
+  <div class="sheet" style="position:absolute;left:750px;top:180px;width:290px;padding:14px 18px;font-size:24px">pothole on road</div>
+  <div class="lbl g1" style="left:110px;top:310px">Is it a duplicate?</div>
+  <div class="chip g1" style="left:110px;top:366px;width:260px"><b>× 0.55</b>meaning</div>
+  <div class="chip g1" style="left:390px;top:366px;width:260px;transition-delay:.12s"><b>× 0.30</b>distance</div>
+  <div class="chip g1" style="left:670px;top:366px;width:260px;transition-delay:.24s"><b>× 0.15</b>keywords</div>
+  <div class="chip g1" style="left:950px;top:366px;width:260px;transition-delay:.36s;border-style:dashed"><b>gates</b>must all pass</div>
+  <div class="g1" style="position:absolute;left:110px;top:488px;font-size:24px;line-height:1.5;color:#58616c;transition-delay:.5s">Gates: same category, still open, inside time window and radius, inside Kathmandu Valley.<br><span style="color:#f6f2ea;font-weight:700">≥ 0.65 merge &nbsp;·&nbsp; 0.52 to &lt; 0.65 officer review &nbsp;·&nbsp; below: new issue</span></div>
+  <div class="lbl g2" style="left:110px;top:620px">How urgent is it?</div>
+  <div class="chip g2" style="left:110px;top:676px;width:260px"><b>severity</b>words used</div>
+  <div class="chip g2" style="left:390px;top:676px;width:260px;transition-delay:.12s"><b>context</b>injury, school…</div>
+  <div class="chip g2" style="left:670px;top:676px;width:260px;transition-delay:.24s"><b>× crowd</b>more reports</div>
+  <div class="chip g2" style="left:950px;top:676px;width:260px;transition-delay:.36s"><b>× waiting</b>up to 1.25</div>
+  <div class="g2" style="position:absolute;left:110px;top:815px;transition-delay:.55s">
+    <div style="display:flex;gap:18px;font:700 26px var(--sans)"><span style="background:#b42318;padding:16px 30px">1. High: naked wire</span><span style="background:#8a6200;padding:16px 30px">2. Medium</span><span style="background:#58616c;padding:16px 30px">3. Low: garbage</span></div>
+    <p style="font-size:24px;color:#58616c;margin-top:22px">Level comes from severity. Score orders issues inside a level.</p>
+  </div>
+  <div class="sheet calc g3">
+    <h2>Try the merge score</h2><p style="font-size:24px">Road issue, all gates passed</p>
+    <label>Text similarity <output id="o1"></output><input id="r1" type="range" min="0" max="1" step="0.01" value="0.6"></label>
+    <label>Distance apart <output id="o2"></output><input id="r2" type="range" min="0" max="80" step="1" value="30"></label>
+    <label>Keyword overlap <output id="o3"></output><input id="r3" type="range" min="0" max="1" step="0.01" value="0.3"></label>
+    <div id="score"></div><div id="meter"><i></i><s style="left:52%"></s><s style="left:65%"></s></div>
+    <div style="position:relative;height:30px;font:700 22px var(--sans)"><span style="position:absolute;left:52%;transform:translateX(-80%);top:14px">0.52</span><span style="position:absolute;left:65%;transform:translateX(-20%);top:14px">0.65</span></div>
+    <div id="verdict"></div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide" id="s6" data-beats="3">
+  <h1>A model can fail. The complaint stays.</h1>
+  <div class="tag" style="left:110px;top:180px">Click a box to see why</div>
+  <div class="sheet node" data-i="0" tabindex="0" style="left:110px;top:360px;width:300px;height:280px"><b>Browser</b>voice, photos, map pin</div>
+  <div class="sheet node" data-i="1" tabindex="0" style="left:500px;top:360px;width:300px;height:280px"><b>Next.js proxy</b>same origin</div>
+  <div class="sheet node" data-i="2" tabindex="0" style="left:890px;top:330px;width:470px;height:340px;border-width:5px"><b>FastAPI</b>rules and scoring<br><span style="display:block;margin-top:18px;border-top:2px solid var(--ink);padding-top:14px">inside the same process:<br>Whisper (speech)<br>MiniLM (similarity)<br>NLLB (translation, separate)</span></div>
+  <div class="sheet node" data-i="3" tabindex="0" style="left:1450px;top:360px;width:360px;height:280px"><b>Supabase</b>Postgres and<br>private storage</div>
+  <svg style="position:absolute;left:0;top:0;pointer-events:none" width="1920" height="1080" ><path class="flow" d="M410 500h90M800 500h90M1360 500h90"/></svg>
+  
+  <div id="why" aria-live="polite"></div>
+  <div class="res"><span>Model down</span><span style="--d:.25s">complaint saved</span><span style="--d:.5s">marked pending</span><span style="--d:.75s;border-color:#0c6e65;color:#0c6e65">retried every 15 s</span></div>
+</section>
+
+<!-- 7 -->
+<section class="slide" id="s7" data-beats="4">
+  <h1>One critical hazard outranks five minor reports.</h1>
+  <p class="meta">test_one_critical_hazard_outranks_five_minor_reports · commit ac4e261 · run 2026-12-26 · in-memory store, stand-in similarity model</p>
+  <div class="sheet col g g1" style="left:110px"><h2>Setup</h2><p>5 phones report<br>“garbage pile”</p><p>1 phone reports<br>a fallen naked wire, elsewhere</p></div>
+  <div class="sheet col g g2" style="left:690px"><h2>Expected</h2><p>The naked wire ranks first</p><p>The garbage reports form one issue of 5</p><p>Its score is lower</p></div>
+  <div class="sheet col g g3" style="left:1270px"><h2>Actual</h2><p><b>1. Naked wire</b> · high<br>score 10.0, 1 report</p><p><b>2. Sanitation</b> · low<br>score 6.25, 5 reports</p><div class="pass">PASS</div></div>
+  <ul class="g g3"><li>Merging works only in Kathmandu Valley</li><li>OTP is a mock</li><li>Officers share one passcode</li><li>No Hello Sarkar integration</li><li>NLLB licence is non-commercial</li><li>Thresholds are not calibrated on labelled data</li></ul>
+</section>
+
+<!-- 8 -->
+<section class="slide" id="s8" data-beats="3">
+  <h1>Three tracks. One platform.</h1>
+  <div class="sheet third t1" style="left:110px"><h2>Bikash Pandeya</h2><h3>backend · data</h3><ul><li>Supabase schema &amp; migrations</li><li>Private storage &amp; photo pipeline</li></ul></div><div class="sheet third t2" style="left:110px"><h2>Purab Pradhan</h2><h3>AI · scoring</h3><ul><li>Local AI services: Whisper, MiniLM, NLLB</li><li>Transparent merge &amp; priority rules</li></ul></div><div class="sheet third t3" style="left:110px"><h2>Suyog Pandey</h2><h3>frontend · experience</h3><ul><li>Citizen journey: voice report, tracking</li><li>Officer console: queue, merge review</li></ul></div>
+  <svg class="tracks" width="1920" height="1080"><path pathLength="1" stroke="#252b32" d="M760 345C1050 345 1100 565 1350 565"/><path pathLength="1" stroke="#0c6e65" d="M760 565H1350"/><path pathLength="1" stroke="#d9a520" d="M760 785C1050 785 1100 565 1350 565"/><path pathLength="1" stroke="#252b32" d="M1350 565H1420"/><circle cx="1350" cy="565" r="14" fill="#f6f2ea" stroke="#252b32" stroke-width="4"/></svg>
+  <div class="logo">Jan<span>Aawaz</span><small>from citizen voice to government action</small></div>
+  <p class="shared"><b>Shared work credited as shared.</b> Contribution evidence is in the presenter notes (N).</p>
+  <div class="sheet final"><h1>A complaint should not get lost between being heard and being resolved.</h1><div class="bar" id="bar"></div><p><b>JanAawaz · जनआवाज</b>From Citizen Voice to Government Action</p></div>
+</section>
+
+<div id="tip"></div>
+<div class="overlay" id="ovData"><div class="panel"><button class="x">Close (Esc)</button><h2>Hello Sarkar: all figures</h2><div id="databody"></div></div></div>
+<div class="overlay" id="ovQA"><div class="panel" style="min-height:760px"><button class="x">Close (Esc)</button><div id="qabody"></div><div class="qnav"><button id="qprev">Previous</button><button id="qnext">Next</button><span id="qpos"></span></div></div></div>
+<div class="overlay" id="ovVid"><div class="panel" style="width:auto"><button class="x">Close (Esc)</button><h2>Backup demo video</h2><div id="vidbody"></div></div></div>
+<div id="notes"></div>
+<div id="timer">0:00</div>
+</div>
+
+<script>
+"use strict";
+const VIDEO_SRC=/*VIDEO*/""/*END*/;
+const LIVE_URL=/*LIVE*/""/*END*/;
+/* One snapshot only. Replace every value together, then set verified:true. */
+const DATA={
+  verified:false,
+  date:"not recorded",
+  retrieved:"not recorded",
+  source:"https://gunaso.opmcm.gov.np",
+  total:226280,
+  statuses:[
+    {id:"closed",name:"Closed by Hello Sarkar office",n:114445,c:"#2e7d4f"},
+    {id:"solved",name:"Solved by relevant agency",n:22721,c:"#7fae8c"},
+    {id:"seen",name:"Seen, no action started",n:35398,c:"#c4644a",wait:true},
+    {id:"unseen",name:"Not viewed by agency",n:18211,c:"#b42318",wait:true},
+    {id:"proc",name:"Processing or under investigation",n:30491,c:"#d9a520"}
+  ],
+  channels:null, offices:null
+};
+const gap=DATA.total-DATA.statuses.reduce((a,s)=>a+s.n,0);
+DATA.statuses.push({id:"gap",name:"Not broken down",n:gap,c:"#9b9b94"});
+const fmt=n=>n.toLocaleString("en-US");
+const pct=n=>(100*n/DATA.total).toFixed(2)+"%";
+const waiting=DATA.statuses.filter(s=>s.wait).reduce((a,s)=>a+s.n,0);
+function headline(){
+  const r=DATA.total/waiting;
+  const k=Math.round(r);
+  if(k>=2&&Math.abs(waiting/DATA.total-1/k)<.03){
+    const word=waiting/DATA.total<1/k?"Nearly":"Over";
+    return `${word} 1 in ${k} is still waiting for an agency to act`;
+  }
+  return `${(100*waiting/DATA.total).toFixed(1)}% are still waiting for an agency to act`;
+}
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const NS="http://www.w3.org/2000/svg";
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent&&parent.appendChild(e);return e}
+
+/* ---------- slide 1: area-true treemap ---------- */
+(function(){
+  $("#s1h").textContent=headline();
+  $("#s1v").textContent=DATA.verified?"":"VERIFY · earlier snapshot, date not recorded";
+  const X=600,Y=300,W=720,H=700,by=Object.fromEntries(DATA.statuses.map(s=>[s.id,s]));
+  const colA=["closed","solved"],colB=["seen","unseen","proc","gap"];
+  const sum=ids=>ids.reduce((a,i)=>a+by[i].n,0);
+  const wA=W*sum(colA)/DATA.total;
+  const rects={};
+  for(const [ids,x,w,dx] of [[colA,X,wA,0],[colB,X+wA,W-wA,16]]){
+    let y=Y;const t=sum(ids);
+    ids.forEach((id,i)=>{const h=H*by[id].n/t;rects[id]={x,y,w,h,dx,dy:i*12-(ids.length-1)*6};y+=h});
+  }
+  const tm=$("#treemap");
+  el("rect",{x:X+8,y:Y+14,width:W,height:H,fill:"#000",opacity:.28,class:"shadow"},tm);
+  const labelY={closed:470,solved:920,seen:390,unseen:610,proc:800,gap:965};
+  DATA.statuses.forEach((s,i)=>{
+    const r=rects[s.id],d=(i*.22)+"s";
+    const g=el("g",{class:"pc"+(s.wait?" wait":""),style:`--dx:${r.dx}px;--dy:${r.dy}px;--c:${s.c};--d:${d}`},tm);
+    el("rect",{class:"f",x:r.x,y:r.y,width:r.w,height:r.h},g);
+    el("rect",{class:"edge",x:r.x,y:r.y,width:r.w,height:r.h},g);
+    g.addEventListener("mousemove",e=>tip(e,`${s.name}: ${fmt(s.n)}`));
+    g.addEventListener("mouseleave",()=>$("#tip").style.display="none");
+    const left=colA.includes(s.id),ly=labelY[s.id],cy=r.y+r.h/2+r.dy;
+    const lab=el("g",{class:"lab"+(s.wait?" wait":""),style:`--d:${d}`},tm);
+    el("path",{d:left?`M${r.x+24} ${cy}H560L530 ${ly-10}H500`:`M${r.x+r.w+r.dx-24} ${cy}H1370L1400 ${ly-10}H1420`},lab);
+    const tx=left?490:1430,a=left?"end":"start";
+    if(s.id==="gap"){el("text",{x:tx,y:ly,"text-anchor":a,class:"n"},lab).textContent=`${s.name} · ${pct(s.n)} · ${fmt(s.n)}`;}
+    else{
+      el("text",{x:tx,y:ly,"text-anchor":a,class:"p"},lab).textContent=pct(s.n);
+      el("text",{x:tx,y:ly+34,"text-anchor":a,class:"n"},lab).textContent=s.name.replace("Processing or under investigation","Processing / investigating");
+      el("text",{x:tx,y:ly+64,"text-anchor":a,class:"n"},lab).textContent=fmt(s.n);
+    }
+  });
+  const f=el("g",{class:"form"},tm);
+  [[40,230,18],[76,150,10]].forEach(([y,w,t])=>el("rect",{x:X+50,y:Y+y,width:w,height:t,fill:"#e3ddd0"},f));
+  for(let y=150;y<640;y+=70)el("path",{d:`M${X+50} ${Y+y}h620`,stroke:"#e5dfd3","stroke-width":3},f);
+  const st=el("g",{transform:`translate(${X+450} ${Y+70}) rotate(-8)`},f);
+  el("rect",{width:220,height:58,fill:"none",stroke:"#b42318","stroke-width":3,"stroke-dasharray":"7 4"},st);
+  el("text",{x:110,y:37,"text-anchor":"middle","font-size":22,"font-weight":700,fill:"#b42318"},st).textContent="GUNASO #"+fmt(DATA.total);
+  el("path",{class:"cut",pathLength:1,d:`M${X+wA} ${Y}V${Y+H}`},tm);
+  for(const id in rects){const r=rects[id];if(r.y>Y)el("path",{class:"cut",pathLength:1,d:`M${r.x} ${r.y}h${r.w}`},tm)}
+  $("#databody").innerHTML=`<table><tr><th>Status</th><th class="num">Count</th><th class="num">Share</th></tr>`+
+    DATA.statuses.map(s=>`<tr><td><span class="sw" style="background:${s.c}"></span>${s.name}</td><td class="num">${fmt(s.n)}</td><td class="num">${pct(s.n)}</td></tr>`).join("")+
+    `<tr><th>Total registered</th><th class="num">${fmt(DATA.total)}</th><th class="num">100%</th></tr></table>
+    <p style="font-size:24px;margin-top:24px">“Closed” and “Solved” both count as resolved. Waiting = seen with no action + not viewed: ${fmt(waiting)} (${pct(waiting)}).<br>
+    Source: Hello Sarkar, Office of the Prime Minister and Council of Ministers, ${DATA.source}<br>
+    Snapshot date: ${DATA.date}. Retrieved: ${DATA.retrieved}.</p>
+    <p style="margin-top:16px"><span class="verify">VERIFY: channels, top offices and snapshot date are missing</span></p>`;
+  $("#bar").innerHTML=DATA.statuses.map((s,i)=>`<i style="width:${100*s.n/DATA.total}%;background:${s.c};--x:${[-220,-90,60,150,230,120][i]}px;--y:${[-150,130,-190,170,-120,210][i]}px;--a:${[-18,24,-30,15,28,-22][i]}deg"></i>`).join("");
+})();
+function scaleNow(){return $("#stage").getBoundingClientRect().width/1920}
+function stagePt(e){const r=$("#stage").getBoundingClientRect(),k=scaleNow();return[(e.clientX-r.left)/k,(e.clientY-r.top)/k]}
+function tip(e,text){const t=$("#tip"),[x,y]=stagePt(e);t.textContent=text;t.style.display="block";t.style.left=Math.min(x+20,1400)+"px";t.style.top=(y+20)+"px"}
+
+
+/* ---------- notes and Q&A ---------- */
+const NOTES=[
+["Suyog","0:00","Nepalis are speaking up. "+fmt(DATA.total)+" times, on Hello Sarkar. But submitting a complaint is only the beginning. Here is where those complaints stand. Green ones are resolved: closed by the office or solved by the agency. Amber is being processed. But these two pieces are waiting. Some were seen and nothing started. Some were never viewed. That is "+fmt(waiting)+" complaints, still waiting for an agency to act. Behind each one is a person, and an officer with a pile."],
+["Suyog","0:40","Now sit at the officer's desk. A new complaint arrives, and he already holds two. Look closer. One is in Nepali, one in Romanized Nepali, one in English. Different words, same road, same pothole. This is an illustration, but the cost is clear. He reads it again and again, urgent cases wait behind repeats, and the citizen hears nothing."],
+["Suyog","1:10","Meet Sita, a shopkeeper. The road outside floods. Today she calls or types, and her neighbours report the same thing separately. Hello Sarkar already gives her a ticket number, so we don't replace that. We work on the pile behind it. She speaks, related reports group together, the officer sees one issue with many voices, and she follows one Research ID. It starts with her voice. Bikash will show you."],
+["Bikash","1:45","I'll report a pothole the way Sita would. I speak in Nepali, check the text, and set the location. I submit, and I get a Research ID. Someone already reported this pothole, so let's open the officer console. Here is one issue with both reports, with the distance and similarity, and the priority math. I change the status to in progress. Back on the citizen side, I search the same ID again, and the new status is there. One change reached every report in the issue. Purab will explain how it decided to merge."],
+["Purab","3:15","AI reads the words. Transparent math decides. Two questions. First, is it a duplicate? We add text similarity, distance and shared keywords, with fixed weights. But hard gates come first: same category, still open, close enough in time and place. At zero point six five it merges. From zero point five two, an officer reviews it. Second, how urgent? Severity sets the level, then crowd and waiting time order the queue. Anyone can check these numbers. Corruption and harassment reports never merge on their own, and an officer can always undo a merge. Watch what happens when I move these reports further apart. Bikash, over to the system."],
+["Bikash","4:10","The browser talks to a Next.js proxy, so our keys stay on the server. FastAPI runs the rules and the local models in one process, and Supabase stores data and private files. The models sit inside the backend, so there is no separate model server to run. If a model is down, the complaint is still saved, marked pending and retried. Purab will show the proof."],
+["Purab","4:40","Here is one test we care about. Five people report garbage. One person reports a fallen naked wire. We expect the naked wire to come first, and it does: high priority, above the five garbage reports. This ran today with a stand-in similarity model, so it proves the ranking rules, not model accuracy. We are honest about limits. Merging works only in Kathmandu Valley, login is a mock, officers share a passcode, and there is no government integration. Suyog."],
+["Suyog","5:15","We are three people on three tracks. Bikash built the data layer, Purab the AI and scoring, and I worked on the citizen and officer screens. Shared work is credited as shared. A complaint should not get lost between being heard and being resolved. This is JanAawaz.<br><br>Evidence, git log at ac4e261, merges excluded: Bikash 4 commits, Purab 10, Suyog 16."]
+];
+const QA=[
+["How is this different from Hello Sarkar?","Hello Sarkar already takes complaints and offers ticket numbers and status lookup. JanAawaz complements it: voice-first intake, grouping of related reports and an explainable priority queue. There is no integration today.","README.md"],
+["Why not use an LLM to decide?","An officer must be able to see why two reports merged and why one ranks higher. Our models only turn speech into text, compare meaning and translate. Fixed, readable rules decide.","backend/core/scorer.py · FORMULAS.md"],
+["How do similarity and distance work?","MiniLM turns each report into a vector, and we take the cosine against the issue's average vector. Distance is the haversine distance to the issue centre, where GPS points weigh twice as much as map pins. Proximity is 1 minus distance divided by the category radius.","backend/core/scorer.py · core/geo.py"],
+["What about a false merge?","Scores from 0.52 to under 0.65 go to an officer, and so does a match the citizen calls different. Corruption, harassment and “other” never auto-merge. An officer can unmerge or undo the last move, and moves are written to an audit log.","backend/service.py: _auto_match, unmerge, undo"],
+["What if a model or the database fails?","Audio is stored before speech recognition runs, and the report is saved before matching. A model failure leaves it pending, and a background loop retries every 15 seconds. If the database itself is down, submission returns an error and the citizen must try again.","backend/service.py: submit, reprocess_pending · main.py"],
+["How do you handle privacy and retention?","Audio and photos sit in private buckets, and photos are re-encoded to strip location metadata. Sensitive categories are never shown to other citizens. With Supabase the phone number is stored in the citizens table, and audio has no automatic deletion yet.","backend/photo_service.py · store.py: citizen_id · supabase/migrations"],
+["How did you choose 0.65 and 0.52?","They are hand-set values in one configuration file. They have not been calibrated on labelled data, so we claim no accuracy figure. Officer review covers the uncertain band.","backend/data/categories.json"],
+["How does authentication work?","Citizen sign-in uses a mock OTP, and officers share one passcode, limited after ten failed tries in five minutes. Sessions live in memory for twelve hours. This is not production-ready.","backend/service.py: verify_otp, login_officer"],
+["Can you use NLLB commercially?","No. NLLB-200 is licensed CC-BY-NC 4.0. It only provides English text for officers and could be replaced, but it can also feed keyword reading, so a replacement needs testing.","backend/config.py · services/translate_svc.py"],
+["Who built what?","Bikash: database and photos. Purab: local AI workers and merge scoring. Suyog: frontend and officer screens, plus backend consolidation.","git log"],
+["What was the hardest challenge?","VERIFY: the team must answer this in its own words. The history shows the merge algorithm changing several times.","git log: 4e9e16a, 47ea9ee, a68db36"],
+["What remains to be done?","Real SMS sign-in, individual officer accounts, threshold calibration on labelled data, merging beyond Kathmandu Valley and a retention policy. A commercial-friendly translation model and any Hello Sarkar integration also remain.","README.md: unresolved decisions"]
+];
+const WHY=[
+"The browser records the voice note and sets the location, so a citizen needs no app install.",
+"The proxy keeps the backend address and API key on the server, never in the browser.",
+"Models run inside the backend: no separate model server and no generative AI. We run one worker because sessions live in memory.",
+"Postgres with row level security for records. Audio and photo buckets are private."
+];
+
+
+/* highlight matching place (yellow) and problem (red) in the officer view */
+[["मुख्य बाटोमा",0],["खाल्डो",1],["Broken road",1],["pothole",1],["at Ward 4",0],["main chowk",0],["Ward 4 ko bato",0],["bigriyeko",1]].forEach(([w,k])=>{
+  const t=$$("#s2 .pov text").find(e=>e.textContent.includes(w));if(!t)return;
+  const i=t.textContent.indexOf(w),p=t.getStartPositionOfChar(i),s=+t.getAttribute("font-size");
+  const r=el("rect",{class:"hl",x:p.x,y:p.y-s*.9,width:t.getSubStringLength(i,w.length),height:s*1.25,fill:k?"#f6ac9c":"#ffe066"});
+  t.parentNode.insertBefore(r,t);
+});
+
+/* ---------- engine ---------- */
+const slides=$$(".slide");let cur=0,beat=0;
+function show(i,b,forward){
+  const changed=i!==cur;cur=i;beat=b;
+  slides.forEach((s,k)=>{s.classList.toggle("on",k===i);for(let n=1;n<=6;n++)s.classList.toggle("ge"+n,k===i&&b>=n)});
+  $("#tip").style.display="none";
+  if(changed){$$(".node").forEach(n=>n.classList.remove("sel"));$("#why").textContent="";document.activeElement&&document.activeElement.blur()}
+  counter(forward);notes();
+}
+function next(){const n=+slides[cur].dataset.beats;if(beat<n-1)show(cur,beat+1,true);else if(cur<slides.length-1)show(cur+1,0,true)}
+function prev(){if(beat>0)show(cur,beat-1,false);else if(cur>0)show(cur-1,+slides[cur-1].dataset.beats-1,false)}
+let raf=0;
+function counter(forward){
+  cancelAnimationFrame(raf);const c=$("#count");
+  if(cur!==0||beat<1){c.textContent="0";return}
+  if(!(forward&&beat===1)){c.textContent=fmt(DATA.total);return}
+  const t0=performance.now();(function step(t){const p=Math.min(1,(t-t0)/1100);c.textContent=fmt(Math.round(DATA.total*(1-Math.pow(1-p,3))));if(p<1)raf=requestAnimationFrame(step)})(t0);
+}
+function notes(){
+  const [who,at,text]=NOTES[cur];
+  const html=`<b>${cur+1}. ${who} · starts ${at}</b><br>${text}`;
+  $("#notes").innerHTML=html;
+  if(pop&&!pop.closed){pop.document.getElementById("n").innerHTML=html}
+}
+let pop=null;
+function presenter(){
+  pop=window.open("","janaawazNotes","width=760,height=600");if(!pop)return;
+  pop.document.body.innerHTML='<p id="t" style="font:700 40px monospace"></p><div id="n" style="font:24px/1.5 system-ui,sans-serif"></div>';
+  pop.document.addEventListener("keydown",key);notes();
+}
+/* calculator: backend formula, road radius 80 m */
+function calc(){
+  const s=+$("#r1").value,d=+$("#r2").value,k=+$("#r3").value,p=Math.max(0,1-d/80);
+  const v=.55*s+.30*p+.15*k;
+  $("#o1").textContent=s.toFixed(2);$("#o2").textContent=d+" m";$("#o3").textContent=k.toFixed(2);
+  $("#score").textContent=v.toFixed(2);$("#meter i").style.transform=`scaleX(${v})`;
+  const [t,c]=v>=.65-1e-9?["Merge automatically","#0c6e65"]:v>=.52-1e-9?["Officer review","#8a5a00"]:["New issue","#b42318"];
+  $("#verdict").textContent=t;$("#verdict").style.color=c;
+}
+$$("input[type=range]").forEach(r=>{r.addEventListener("input",calc);r.addEventListener("pointerup",()=>r.blur())});calc();
+$$(".node").forEach(n=>{const pick=()=>{$$(".node").forEach(m=>m.classList.toggle("sel",m===n));$("#why").textContent=WHY[n.dataset.i]};
+  n.addEventListener("click",pick);n.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();pick()}})});
+
+/* overlays */
+let qi=0;
+function qa(){const[q,a,r]=QA[qi];$("#qabody").innerHTML=`<h2>${q}</h2><p>${a}</p><code>${r}</code>`;$("#qpos").textContent=`${qi+1} of ${QA.length} · arrow keys`}
+const openOv=()=>$(".overlay.open");
+function closeAll(){$$(".overlay").forEach(o=>o.classList.remove("open"));const v=$("#vid");v&&v.pause();$("#notes").style.display="none";document.activeElement&&document.activeElement.blur()}
+function open(id){closeAll();$(id).classList.add("open")}
+function video(src){$("#vidbody").innerHTML='<video id="vid" controls></video>';const v=$("#vid");v.src=src;v.play().catch(()=>{})}
+function showVideo(){
+  open("#ovVid");
+  if($("#vid")){$("#vid").play().catch(()=>{});return}
+  if(VIDEO_SRC){video(VIDEO_SRC);return}
+  $("#vidbody").innerHTML='<div id="drop"><span class="verify">VERIFY: demo video not recorded yet</span><span>Drop a video file here to preview it in this session.<br>To embed it permanently, run embed.py.</span><input type="file" accept="video/*" id="file"></div>';
+  $("#file").onchange=e=>e.target.files[0]&&video(URL.createObjectURL(e.target.files[0]));
+  const d=$("#drop");d.ondragover=e=>e.preventDefault();d.ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0];f&&video(URL.createObjectURL(f))};
+}
+$("#databtn").onclick=()=>open("#ovData");
+$("#vidbtn").onclick=showVideo;
+$("#livebtn").onclick=()=>{if(LIVE_URL)window.open(LIVE_URL,"_blank");else $("#s4v").textContent="VERIFY: live app URL not set"};
+if(!LIVE_URL||!VIDEO_SRC)$("#s4v").textContent="VERIFY: "+[!LIVE_URL&&"live URL",!VIDEO_SRC&&"backup video"].filter(Boolean).join(" and ")+" missing";else $("#s4v").remove();
+$$(".overlay .x").forEach(b=>b.onclick=closeAll);
+$("#qprev").onclick=()=>{qi=(qi+QA.length-1)%QA.length;qa()};
+$("#qnext").onclick=()=>{qi=(qi+1)%QA.length;qa()};
+
+/* timer: T starts, T again resets */
+let t0=0,iv=0;
+function timer(){
+  const e=$("#timer");
+  if(t0){clearInterval(iv);t0=0;e.style.display="none";return}
+  t0=Date.now();e.style.display="block";
+  const tick=()=>{const s=Math.floor((Date.now()-t0)/1000),txt=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+    e.textContent=txt;e.className=s>=360?"over":s>=330?"warn":"";if(pop&&!pop.closed)pop.document.getElementById("t").textContent=txt};
+  tick();iv=setInterval(tick,250);
+}
+/* laser */
+const ld=document.body.appendChild(Object.assign(document.createElement("div"),{id:"laser-dot"}));
+addEventListener("mousemove",e=>{ld.style.left=e.clientX+"px";ld.style.top=e.clientY+"px"});
+function laser(){document.body.classList.toggle("laser-active")}
+
+function key(e){
+  const k=e.key,low=k.toLowerCase(),o=openOv(),a=document.activeElement;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(k==="Escape"){closeAll();return}
+  if(a&&a.tagName==="INPUT"&&a.type==="range"&&/^Arrow/.test(k))return;
+  if(a&&a.tagName==="BUTTON"&&(k===" "||k==="Enter")&&o)return;
+  const fwd=k==="ArrowRight"||k===" "||k==="PageDown",back=k==="ArrowLeft"||k==="PageUp";
+  if(o&&o.id==="ovQA"&&(fwd||back)){e.preventDefault();$(fwd?"#qnext":"#qprev").click();return}
+  if(low==="q"){o&&o.id==="ovQA"?closeAll():(open("#ovQA"),qa());return}
+  if(low==="v"){o&&o.id==="ovVid"?closeAll():showVideo();return}
+  if(low==="l"){laser();return}
+  if(low==="t"){timer();return}
+  if(k==="N"&&e.shiftKey){presenter();return}
+  if(low==="n"){const n=$("#notes");n.style.display=n.style.display==="block"?"none":"block";return}
+  if(low==="f"){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();return}
+  if(o)return;
+  if(fwd){e.preventDefault();next()}
+  else if(back){e.preventDefault();prev()}
+  else if(/^[1-8]$/.test(k))show(+k-1,0,true);
+}
+addEventListener("keydown",key);
+$("#stage").addEventListener("click",e=>{
+  if(openOv()||e.target.closest("button,input,label,a,video,[data-i],.calc,.pc,.overlay,#notes"))return;
+  next();
+});
+function fit(){const k=Math.min(innerWidth/1920,innerHeight/1080);$("#stage").style.transform=`scale(${k}) translate(-50%,-50%)`;$("#stage").style.transformOrigin="0 0"}
+addEventListener("resize",fit);fit();
+show(0,0,true);
+window.deck={show,slides,NOTES,DATA,state:()=>[cur,beat]};
+</script>
+</body>
+</html>
